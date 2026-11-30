@@ -1,4 +1,4 @@
-// City Wide Nevada Sales Hub scorecard pull. Build 2026-11-28.
+// City Wide Nevada Sales Hub scorecard pull. Build 2026-11-28, cleanup-call rule added 2026-11-30.
 // Run on a signed-in tab at https://gocitywide.crm.dynamics.com/api/data/v9.2/WhoAmI.
 // Las Vegas runs in CW LV's Chrome, Northern Nevada in NNV Chrome. Send ONE javascript call:
 //   window.SALESCFG = { market:'lv', people:['Scott Obst', ...], asOf:'2026-11-27', skipDays:['2026-11-26'], uniqBs:['Josh McElhinny'] };
@@ -17,6 +17,7 @@
 // Two rules TJ set for the weekly report are applied here in code instead of by hand:
 //   skipDays: activities logged on a sales holiday are not counted (Nov 27 2026).
 //   uniqBs: for the people named, a building survey counts once per account (Josh, Nov 13 2026).
+//   Phone calls closed by a CRM cleanup (description starts "CRM cleanup") are not activity (Nov 30 2026).
 // people must be the same list the weekly report uses for the market (sellers, FSMs and marketing), because
 // started business for the market counts every one of them. No goals and no names live in this file.
 await (async () => {
@@ -70,9 +71,15 @@ await (async () => {
 
   // Activities = completed emails, phone calls and field visits, by actual end
   const acts = await all(`activitypointers?$select=activitytypecode,actualend,_ownerid_value&$filter=statecode eq 1 and actualend ge ${W0} and ${own}`);
+  // CRM cleanup closures (TJ, Nov 30 2026): calls closed in a CRM cleanup were never made, so they are not activity.
+  // They carry a description that starts "CRM cleanup".
+  // A startswith filter on description is too slow in this CRM, so read the description of these people's
+  // completed calls and test it here.
+  const cleanup = new Set((await all(`phonecalls?$select=activityid,description&$filter=statecode eq 1 and actualend ge ${W0} and ${own}`)).filter(x => /^CRM cleanup/.test(x.description || '')).map(x => x.activityid));
   let skipped = 0;
   acts.forEach(a => {
     const t = a.activitytypecode;
+    if (cleanup.has(a.activityid)) { skipped++; return; }
     if (!['email', 'phonecall', 'cwm_fieldvisit'].includes(t)) return;
     if (a.actualend && skip.has(ymd(a.actualend))) { skipped++; return; }
     add(a._ownerid_value, 'act', a.actualend, 1);
