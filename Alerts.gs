@@ -44,6 +44,8 @@ var AL_TAB = 'Alert Status';
 var AL_HEAD = ['alert_key', 'type', 'status', 'handled_by', 'handled_at', 'summary'];
 var AL_DAYS = 45;          // items older than this drop off the list
 var AL_DONE_DAYS = 7;      // handled items stay visible (collapsed) this long
+var AL_FSM_GONE = { allison: true };  // FSMs who have left: their alerts follow the CRM owner
+var AL_FSM_LOOKUP = { night: 1, ovcheck: 1, ovreport: 1, ovreported: 1, workreq: 1 };  // types whose 'about' is a building
 var AL_SHOP_ID = '1p0CJVr6UJnYTBvAF3-VPBA_6uBHG9BLlByryXLwlOTw';
 var AL_TZ = 'America/Los_Angeles';
 var AL_STATUS = {
@@ -461,6 +463,21 @@ function alList_(d) {
     if (a && a.fsm && FSM_ROSTER[a.fsm]) {
       it.fsm = a.fsm; it.assigned = true; it.assigned_by = a.by; it.assigned_nice = alNice_(a.at);
     }
+  });
+  // Dec 1 2026 (TJ): night recaps, Ovation items and client work requests go to the
+  // building's FSM on the Account FSM tab (the CRM export, CRM wins). Night recaps used
+  // to carry the FSM who wrote the route, so one FSM got every building on a night
+  // manager's route, and blank routes or a blank Ovation property FSM left the alert with
+  // nobody. The source's FSM stays (auto_fsm) when the building has no clear CRM match
+  // or its CRM FSM has left (AL_FSM_GONE). A hub reassignment still wins.
+  items.forEach(function (it) {
+    if (it.assigned || !AL_FSM_LOOKUP[it.type] || !idx) return;
+    var m = null;
+    try { m = afMatch_(it.about, it.region, idx); } catch (e) { m = null; }
+    var f = m && m.acct ? alFsmKey_(m.acct.fsm) : '';
+    if (!f || AL_FSM_GONE[f]) return;
+    it.fsm = f; it.crm_fsm = true;
+    if (!it.acct_id) { it.acct_id = m.acct.id; it.acct_name = m.acct.name; it.match = it.match || m.how; }
   });
   if (toClose.length) { try { alCloseLater_(toClose); } catch (e) { /* hidden anyway while filled; retried next build */ } }
   var out = [];
