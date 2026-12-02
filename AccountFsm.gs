@@ -131,7 +131,8 @@ function afAliases_(o) { return alStr_(o.aliases).split('|').map(alStr_).filter(
 function afList_(d) {
   var ss = afSS_();
   var t = afRead_(ss);
-  var accounts = t.rows.map(function (r) {
+  var past = afPastIds_();
+  var accounts = t.rows.filter(function (r) { return !past[alStr_(r.crm_id).toLowerCase()]; }).map(function (r) {
     return {
       id: alStr_(r.crm_id), name: alStr_(r.name), region: alStr_(r.region), bc: alStr_(r.bc_no),
       fsm: alStr_(r.fsm), src: alStr_(r.fsm_source), crm_fsm: alStr_(r.crm_fsm), nm: alStr_(r.night_manager),
@@ -465,8 +466,23 @@ function afEdit1_(a, b) {
   }
   return diff + (a.length - i) + (b.length - j) <= 1;
 }
+// Dec 1 2026 (TJ): past clients are ignored. An account the Account Directory marks
+// Past Client or Inactive (matched on crm_id) drops off the Account FSM list, and alerts
+// about it are dropped (Alerts.gs). CRM is left alone, so the next import cannot bring it back.
+var AF_PAST_STATUS = { 'Past Client': 1, 'Inactive': 1 };
+function afPastIds_() {
+  var out = {};
+  try {
+    actAccountRows_(actSS_()).forEach(function (r) {
+      var id = actStr_(r.crm_id).toLowerCase();
+      if (id && AF_PAST_STATUS[actStr_(r.status)]) out[id] = 1;
+    });
+  } catch (e) { /* directory unavailable: nothing is treated as past */ }
+  return out;
+}
 function afIndex_() {
   var accts = [];
+  var past = afPastIds_();
   try {
     afRead_(afSS_()).rows.forEach(function (r) {
       var id = alStr_(r.crm_id);
@@ -478,7 +494,7 @@ function afIndex_() {
       afTok_(r.address1).forEach(function (w) { if (!/^\d+$/.test(w)) toks[w] = 1; });
       afTok_(r.city).forEach(function (w) { toks[w] = 1; });
       accts.push({
-        id: id.toLowerCase(), name: alStr_(r.name), region: alStr_(r.region), fsm: alStr_(r.fsm), src: alStr_(r.fsm_source),
+        id: id.toLowerCase(), name: alStr_(r.name), region: alStr_(r.region), fsm: alStr_(r.fsm), src: alStr_(r.fsm_source), past: !!past[id.toLowerCase()],
         norm: alNorm_(r.name), anorms: aliases.map(alNorm_).filter(function (x) { return x.length >= 3; }),
         toks: Object.keys(toks)
       });
