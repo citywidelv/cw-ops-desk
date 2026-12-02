@@ -471,14 +471,17 @@ function alList_(d) {
   // nobody. The source's FSM stays (auto_fsm) when the building has no clear CRM match
   // or its CRM FSM has left (AL_FSM_GONE). A hub reassignment still wins.
   items.forEach(function (it) {
-    if (it.assigned || !AL_FSM_LOOKUP[it.type] || !idx) return;
+    if (!AL_FSM_LOOKUP[it.type] || !idx) return;
     var m = null;
     try { m = afMatch_(it.about, it.region, idx); } catch (e) { m = null; }
+    if (m && m.acct && m.acct.past) { it.past_client = true; return; }
+    if (it.assigned) return;
     var f = m && m.acct ? alFsmKey_(m.acct.fsm) : '';
     if (!f || AL_FSM_GONE[f]) return;
     it.fsm = f; it.crm_fsm = true;
     if (!it.acct_id) { it.acct_id = m.acct.id; it.acct_name = m.acct.name; it.match = it.match || m.how; }
   });
+  items = items.filter(function (it) { return !it.past_client; });  // past clients are ignored (AccountFsm.gs afPastIds_)
   if (toClose.length) { try { alCloseLater_(toClose); } catch (e) { /* hidden anyway while filled; retried next build */ } }
   var out = [];
   items.forEach(function (it) {
