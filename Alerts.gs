@@ -66,7 +66,10 @@ var AL_STATUS = {
   ovreport: ['Reviewed', 'Scheduled', 'Done'],
   // Nov 2 2026: the "Things to report to the property" section of an Ovation porter checklist (key ovf:<id>).
   // The FSM tells the property, then marks it. Mirrored to the CW Ovation Hub book by ovAlertSet_.
-  ovreported: ['Property notified', 'Resolved']
+  ovreported: ['Property notified', 'Resolved'],
+  // Dec 3 2026: vendor ledger change requests (LedgerRequests.gs lcrAlertItems_, key lcr:<id>). The vendor files it from the
+  // button on the monthly ledger letter. Assigned to the FSM the vendor picked, or Robert when none was picked.
+  ledger: ['Resolved', 'Sent to accounting', 'No change needed']
 };
 var AL_JF_TYPES = { workreq: 1, workdone: 1, review: 1 };
 var AL_FILL_CLOSE = 'Posting filled';   // reply status written when its posting is filled
@@ -450,6 +453,8 @@ function alList_(d) {
   if (typeof wtAlertItems_ === 'function') { try { items = items.concat(wtAlertItems_()); } catch (e) { /* queue unavailable: the rest still renders */ } }
   // Oct 23 2026: Ovation Hub checklists to approve and reports to act on (Ovation.gs)
   if (typeof ovAlertItems_ === 'function') { try { items = items.concat(ovAlertItems_()); } catch (e) { /* Ovation book unavailable: the rest still renders */ } }
+  // Dec 3 2026: vendor ledger change requests (LedgerRequests.gs)
+  if (typeof lcrAlertItems_ === 'function') { try { items = items.concat(lcrAlertItems_()); } catch (e) { /* ledger book unavailable: the rest still renders */ } }
   // Reassignments made on the hub (Alert Assign tab). Replies follow their posting.
   var asg = {};
   try { asg = afAssignMap_(afTab_(cwSS_(), AF_ASSIGN_TAB, AF_ASSIGN_HEAD)); } catch (e) { asg = {}; }
@@ -522,7 +527,7 @@ function alSet_(d) {
     keys.slice(0, 200).forEach(function (k) {
       k = alStr_(k);
       if (!k) return;
-      var type = k.indexOf('resp:') === 0 ? 'response' : k.indexOf('sup:') === 0 ? 'supply' : k.indexOf('shop:') === 0 ? 'shop' : k.indexOf('post:') === 0 ? 'posting' : k.indexOf('ni:') === 0 ? 'night' : k.indexOf('ovc:') === 0 ? 'ovcheck' : k.indexOf('ovr:') === 0 ? 'ovreport' : k.indexOf('ovf:') === 0 ? 'ovreported' : '';
+      var type = k.indexOf('resp:') === 0 ? 'response' : k.indexOf('sup:') === 0 ? 'supply' : k.indexOf('shop:') === 0 ? 'shop' : k.indexOf('post:') === 0 ? 'posting' : k.indexOf('ni:') === 0 ? 'night' : k.indexOf('ovc:') === 0 ? 'ovcheck' : k.indexOf('ovr:') === 0 ? 'ovreport' : k.indexOf('ovf:') === 0 ? 'ovreported' : k.indexOf('lcr:') === 0 ? 'ledger' : '';
       if (!type && k.indexOf('jf:') === 0) {
         // a Jotform feed item: the status names its type; a reopen keeps the type already on the row
         var rowType = map[k] ? alJfRowType_(sh, map[k].row) : '';
@@ -538,6 +543,7 @@ function alSet_(d) {
       saved.push({ key: k, status: status, by: status ? by : '', at: status ? alIso_(now) : '', at_nice: status ? alNice_(now) : '' });
       if (type === 'shop') { try { alShopSync_(k, status); } catch (e) {} }
       if ((type === 'ovcheck' || type === 'ovreport' || type === 'ovreported') && typeof ovAlertSet_ === 'function') { try { ovAlertSet_(k, status, by); } catch (e) {} }
+      if (type === 'ledger' && typeof lcrAlertSet_ === 'function') { try { lcrAlertSet_(k, status, by); } catch (e) {} }
       if (type === 'posting') {
         try { alPostingFilled_(k.slice(5), !!status); } catch (e) {}
         try { saved = saved.concat(status ? alCloseReplies_(sh, map, alRepliesFor_(k.slice(5)), by, now) : alReopenReplies_(sh, map, k.slice(5))); } catch (e) {}
