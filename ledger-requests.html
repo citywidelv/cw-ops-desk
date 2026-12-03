@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Vendor Ledger Change Requests | CW Ops Hub</title>
+<!-- build 2026-12-03-ledger
+Where the team reads the ledger change requests vendors file on the Vendor Hub
+(cw-vendor-hub/ledger-request.html, the button on the monthly ledger letter).
+Kinds: lcr_list (LedgerRequests.gs) to read, alerts_set with key lcr:<id> to mark, the
+same check-off the Alerts card on the hub home uses, so both always agree.
+Deep link: ?id=<request id> opens with that request first and highlighted.
+Gate: reuses the cached team passcode (cw-auth.js). The page shell paints at once and
+the list loads behind it.
+-->
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<style>
+:root{--red:#D22730;--red-dark:#B01F27;--black:#2D2A26;--grey:#636466;--light:#F5F5F5;--border:#E5E5E5;--line:#BDBBB8;
+--shadow:0 1px 3px rgba(45,42,38,.08),0 4px 14px rgba(45,42,38,.06)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Verdana,'Liberation Sans','DejaVu Sans',Geneva,Tahoma,sans-serif;color:var(--black);background:var(--light);font-size:15px;line-height:1.6}
+.hidden{display:none!important}
+.head{background:#FFFFFF;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+.head .bar{max-width:980px;margin:0 auto;padding:0 20px;height:60px;display:flex;align-items:center;gap:16px}
+.head img{height:36px;width:auto;flex:none}
+.head .t{font-size:12px;font-weight:700;color:var(--grey);border-left:2px solid var(--border);padding-left:16px;white-space:nowrap}
+.head a.back{margin-left:auto;font-size:13px;font-weight:700;color:var(--black);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:0 12px;min-height:44px;display:inline-flex;align-items:center;background:#FFFFFF;white-space:nowrap}
+.wrap{max-width:980px;margin:0 auto;padding:24px 20px}
+h1{font-size:28px;line-height:1.25}
+.lede{font-size:15px;color:var(--grey);margin-top:8px;max-width:700px}
+.gatebox{background:#FFFFFF;border:1px solid var(--border);border-radius:11px;padding:20px;max-width:420px}
+.tools{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;margin-top:20px}
+.tools label{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+select{font-family:inherit;font-size:16px;color:var(--black);background:#FFFFFF;border:1.5px solid var(--line);border-radius:6px;padding:0 12px;min-height:44px;min-width:200px}
+.seg{display:flex;gap:8px}
+.seg button{font-family:inherit;font-size:13px;font-weight:700;color:var(--black);background:#FFFFFF;border:1.5px solid var(--line);border-radius:18px;min-height:44px;padding:0 16px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--black);border-color:var(--black);color:#FFFFFF}
+.msg{font-size:13px;font-weight:700;margin-top:16px;min-height:20px}
+.msg.err{color:var(--red)}
+.test{font-size:13px;background:#FFFFFF;border:1px solid var(--border);border-radius:6px;padding:12px;margin-top:16px}
+.req{background:#FFFFFF;border:1px solid var(--border);border-radius:11px;box-shadow:var(--shadow);padding:20px;margin-top:16px}
+.req.focus{border-color:var(--black);box-shadow:0 0 0 3px rgba(45,42,38,.14)}
+.req.done{box-shadow:none}
+.req h2{font-size:21px;line-height:1.3;overflow-wrap:anywhere}
+.req .meta{font-size:13px;color:var(--grey);margin-top:4px}
+.req .meta b{color:var(--black)}
+.ent{border-top:1px solid var(--border);margin-top:16px;padding-top:16px}
+.ent h3{font-size:15px}
+.facts{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:4px 16px;margin-top:8px;font-size:13px}
+.facts dt{color:var(--grey)}
+.facts dd{overflow-wrap:anywhere;white-space:pre-wrap}
+.facts dd a{color:var(--black);font-weight:700}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.acts .sep{flex:1}
+.aact,.abtn{font-family:inherit;font-size:13px;font-weight:700;color:var(--black);background:#FFFFFF;border:1.5px solid var(--line);border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.aact svg{width:18px;height:18px}
+.abtn.main{background:var(--red);border-color:var(--red);color:#FFFFFF}
+.abtn[disabled]{opacity:.6;cursor:wait}
+.adone{font-size:13px;font-weight:700;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.adone small{font-weight:400;color:var(--grey);font-size:12px}
+.adone .undo{font-family:inherit;font-size:13px;font-weight:700;background:none;border:none;color:var(--black);text-decoration:underline;cursor:pointer;min-height:44px;padding:0 4px}
+.empty{background:#FFFFFF;border:1px dashed var(--line);border-radius:11px;padding:28px 20px;text-align:center;color:var(--grey);margin-top:16px}
+.empty b{display:block;color:var(--black);font-size:17px}
+.foot{text-align:center;font-size:12px;color:var(--grey);padding:24px}
+@media(hover:hover){
+.head a.back:hover,.aact:hover,.abtn:hover,.seg button:hover{border-color:var(--black)}
+.abtn.main:hover{background:var(--red-dark);border-color:var(--red-dark)}
+}
+@media(max-width:640px){
+.head .t{display:none}
+h1{font-size:21px}
+.facts{grid-template-columns:1fr;gap:0}
+.facts dt{margin-top:8px}
+.tools>div{width:100%}
+select{width:100%}
+.acts .sep{display:none}
+}
+</style>
+<link rel="stylesheet" href="https://citywidelv.github.io/cw-base.css">
+</head>
+<body>
+<header class="head"><div class="bar">
+  <img src="https://emailer.emfluence.com/clients/citywide/uploadedfiles/signature_logo.png" alt="City Wide Facility Solutions">
+  <span class="t">Ledger Requests</span>
+  <a class="back" href="index.html">&larr; Ops Hub</a>
+</div></header>
+
+<div class="wrap">
+<div id="gate" class="gatebox hidden"><b>Team passcode</b><p id="gmsg">Loading...</p></div>
+
+<div id="app" class="hidden">
+<h1>Vendor Ledger Change Requests</h1>
+<p class="lede">What vendors asked us to look at or change on their ledger. Each one was emailed to the FSM, Angel, Robert and TJ the moment it came in. Answer the vendor, then mark it here so everyone knows it is handled.</p>
+
+<div class="tools">
+  <div><label for="who">You are</label><select id="who"><option value="">Choose your name</option></select></div>
+  <div><label for="fsmF">Assigned to</label><select id="fsmF"><option value="">Everyone</option></select></div>
+  <div><label id="showLab">Show</label><div class="seg" role="group" aria-labelledby="showLab">
+    <button type="button" data-show="open" aria-pressed="true">Open</button>
+    <button type="button" data-show="all" aria-pressed="false">Everything</button></div></div>
+</div>
+<div class="test hidden" id="testNote"><b>Test mode is on.</b> New requests are emailed to the test address only, not to the team.</div>
+<div class="msg" id="msg" role="status">Loading the requests...</div>
+<div id="list"></div>
+</div>
+</div>
+<div class="foot">City Wide Facility Solutions &middot; GoCityWide.com &middot; Internal use only</div>
+
+<script src="https://citywidelv.github.io/cw-ops-desk/cw-auth.js"></script>
+<script>
+var WEBHOOK = "https://script.google.com/macros/s/AKfycbzfNnrpidCbWB1DeUNgXvRhDFMQgApfpn-3C9GU45wMEHcJpWFl8ZQVo6PUBSRfEVfRdg/exec";
+var WHOKEY = "cwAlertsWho";   // the same "You are" the hub home uses
+var PASS = "", DATA = null, SHOW = "open", FOCUS = "";
+var ICON = {
+ mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+ phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>'
+};
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function lsGet(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function post(body, cb){
+  body.passcode = PASS;
+  fetch(WEBHOOK, { method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify(body) })
+    .then(function(r){ return r.json(); }).then(cb).catch(function(){ cb(null); });
+}
+function say(m, err){ var e = $("msg"); e.textContent = m || ""; e.className = "msg" + (err ? " err" : ""); }
+function passFail(r){
+  var bad = r && r.error && (window.CWAuth && CWAuth.isPassError ? CWAuth.isPassError(r.error) : /passcode/i.test(r.error));
+  if(bad){ CWAuth.locked("ops", r.error); }
+  return !!bad;
+}
+function money(n){
+  if(n === "" || n == null || isNaN(Number(n))) return "";
+  var x = Math.abs(Number(n)).toFixed(2).split(".");
+  return (Number(n) < 0 ? "-$" : "$") + x[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + x[1];
+}
+function day(iso){
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  if(!m) return "";
+  return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(m[2]) - 1] + " " + Number(m[3]) + ", " + m[1];
+}
+function byName(){
+  var k = $("who").value;
+  if(!k) return "";
+  var o = $("who").options[$("who").selectedIndex];
+  return o ? o.textContent : "";
+}
+function facts(e){
+  var t = e.type, f = [];
+  function add(l, v){ if(v !== "" && v != null) f.push([l, v]); }
+  add("Account", e.account);
+  add("Month affected", e.months);
+  add("Deduction or charge", e.deduction_type);
+  add("Their request", e.ask);
+  add(/work/i.test(t) ? "Work ticket or invoice number" : "Invoice number", e.reference_no);
+  add(/partway|missing from/i.test(t) ? "First day they cleaned it" : /work/i.test(t) ? "Date the work was done" : /not theirs/i.test(t) ? "Last day they cleaned it" : /rate/i.test(t) ? "Date the new pay started" : /Invoice/.test(t) ? "Invoice date" : "Date", day(e.date_1));
+  add("Last day they cleaned it", day(e.date_2));
+  add(/Payment/.test(t) ? "Total on the ledger" : /deduction/i.test(t) ? "Amount of the deduction" : /twice/.test(t) ? "Amount that shows twice" : "Amount on the ledger", money(e.amount_on_ledger));
+  add(/Payment/.test(t) ? "Amount they received" : /^Invoice/.test(t) ? "Invoice amount" : /missing from/i.test(t) ? "Monthly pay they expected" : "Amount they expected", money(e.amount_expected));
+  if(e.amount_on_ledger !== "" && e.amount_expected !== "") add("Difference", money(Math.round((Number(e.amount_expected) - Number(e.amount_on_ledger)) * 100) / 100));
+  add("Who at City Wide asked for it", e.requested_by);
+  add("In their words", e.details);
+  var html = f.map(function(p){ return "<dt>" + esc(p[0]) + "</dt><dd>" + esc(p[1]) + "</dd>"; }).join("");
+  if(e.file_url) html += '<dt>Attached</dt><dd><a href="' + esc(e.file_url) + '" target="_blank" rel="noopener">' + esc(e.file_name || "Open the file") + '</a> (also attached to the email)</dd>';
+  return '<dl class="facts">' + html + "</dl>";
+}
+function card(r){
+  var h = '<div class="req' + (r.id === FOCUS ? " focus" : "") + (r.status ? " done" : "") + '" id="r_' + esc(r.id) + '">';
+  h += "<h2>" + esc(r.company) + "</h2>";
+  h += '<div class="meta"><b>' + esc(r.contact_name) + "</b> &middot; " + esc(r.market) + " &middot; sent " + esc(r.when_nice) +
+    " &middot; assigned to <b>" + esc(r.fsm_name) + "</b>" + (r.fsm_chosen ? "" : " (vendor did not pick an FSM)") + " &middot; " + esc(r.id) + "</div>";
+  r.entries.forEach(function(e){ h += '<div class="ent"><h3>' + e.line + ". " + esc(e.type) + "</h3>" + facts(e) + "</div>"; });
+  h += '<div class="acts">';
+  if(r.email) h += '<a class="aact" href="mailto:' + esc(r.email) + "?subject=" + encodeURIComponent("City Wide ledger request " + r.id) + '">' + ICON.mail + "Email</a>";
+  if(r.phone) h += '<a class="aact" href="tel:' + esc(String(r.phone).replace(/[^\d+]/g, "")) + '">' + ICON.phone + "Call</a>";
+  h += '<span class="sep"></span>';
+  if(r.status){
+    h += '<div class="adone">' + esc(r.status) + " by " + esc(r.handled_by || "someone") + (r.handled_nice ? "<small>" + esc(r.handled_nice) + "</small>" : "") +
+      '<button class="undo" type="button" data-key="' + esc(r.id) + '" data-status="">Undo</button></div>';
+  } else {
+    (DATA.statuses || ["Resolved"]).forEach(function(s, i){
+      h += '<button class="abtn' + (i === 0 ? " main" : "") + '" type="button" data-key="' + esc(r.id) + '" data-status="' + esc(s) + '">' + esc(s) + "</button>";
+    });
+  }
+  return h + "</div></div>";
+}
+function draw(){
+  if(!DATA) return;
+  var fsm = $("fsmF").value;
+  var rows = DATA.requests.filter(function(r){
+    if(r.id === FOCUS) return true;
+    if(fsm && r.fsm_key !== fsm) return false;
+    return SHOW === "all" || !r.status;
+  });
+  rows.sort(function(a, b){ return (a.id === FOCUS ? -1 : b.id === FOCUS ? 1 : 0) || (b.when || "").localeCompare(a.when || ""); });
+  var open = DATA.requests.filter(function(r){ return !r.status; }).length;
+  say(open === 0 ? "No open requests." : open + (open === 1 ? " open request." : " open requests."));
+  $("list").innerHTML = rows.length ? rows.map(card).join("") :
+    '<div class="empty"><b>Nothing here.</b>' + (SHOW === "open" ? "Every request has been handled. Choose Everything to see them." : "No vendor has filed a ledger change request yet.") + "</div>";
+}
+function fill(sel, list, first, keep){
+  var html = '<option value="">' + first + "</option>";
+  list.forEach(function(f){ html += '<option value="' + esc(f.key) + '">' + esc(f.name) + "</option>"; });
+  sel.innerHTML = html; sel.value = keep; if(sel.value !== keep) sel.value = "";
+}
+function load(){
+  post({ kind:"lcr_list" }, function(r){
+    if(!r){ say("Could not reach the server. Reload to try again.", true); return; }
+    if(passFail(r)) return;
+    if(!r.ok){ say(r.error || "Could not load the requests.", true); return; }
+    DATA = r;
+    var roster = r.roster || [];
+    fill($("who"), roster.concat([{key:"other", name:"Someone else"}]), "Choose your name", lsGet(WHOKEY));
+    var seen = {}, fs = [];
+    r.requests.forEach(function(q){ if(q.fsm_key && !seen[q.fsm_key]){ seen[q.fsm_key] = 1; fs.push({key:q.fsm_key, name:q.fsm_name}); } });
+    fill($("fsmF"), fs, "Everyone", "");
+    $("testNote").classList.toggle("hidden", !!r.live);
+    draw();
+    if(FOCUS){ var t = $("r_" + FOCUS); if(t){ try{ t.scrollIntoView({block:"start"}); window.scrollBy(0, -76); }catch(e){} } }
+  });
+}
+$("who").addEventListener("change", function(){ lsSet(WHOKEY, $("who").value); });
+$("fsmF").addEventListener("change", draw);
+Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(b){
+  b.addEventListener("click", function(){
+    SHOW = b.getAttribute("data-show");
+    Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(x){ x.setAttribute("aria-pressed", String(x === b)); });
+    draw();
+  });
+});
+$("list").addEventListener("click", function(ev){
+  var b = ev.target.closest ? ev.target.closest("button[data-key]") : null;
+  if(!b) return;
+  var by = byName();
+  if(!by){ say("Choose your name at the top first, so the team knows who handled it.", true); $("who").focus(); return; }
+  var id = b.getAttribute("data-key"), status = b.getAttribute("data-status");
+  b.disabled = true;
+  post({ kind:"alerts_set", keys:["lcr:" + id], status:status, by:by }, function(r){
+    b.disabled = false;
+    if(!r){ say("Could not reach the server. Try again.", true); return; }
+    if(passFail(r)) return;
+    if(!r.ok || !r.saved || !r.saved.length){ say((r && r.error) || "That did not save. Try again.", true); return; }
+    var s = r.saved[0];
+    DATA.requests.forEach(function(q){ if(q.id === id){ q.status = s.status || ""; q.handled_by = s.by || ""; q.handled_nice = s.at_nice || ""; } });
+    draw();
+  });
+});
+
+(function(){
+  var p = CWAuth.require({ hub:"ops" });
+  if(!p) return;
+  PASS = p;
+  $("gate").classList.add("hidden"); $("app").classList.remove("hidden");   // paint first, fetch behind it
+  var m = location.search.match(/[?&]id=([^&]*)/);
+  if(m){ try{ FOCUS = decodeURIComponent(m[1]); }catch(e){} }
+  load();
+})();
+</script>
+</body>
+</html>

@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>CW Ops Hub | City Wide Operations</title>
-<!-- build 2026-11-21-overhaul: home page overhaul. FSM scorecard strip above Alerts reads sc_get (Scorecard.gs, backend v205) and never a repo file; scorecard-pull.js is the morning CRM pull. Alerts are first (hero, photo band, helper card and the full poster removed). You are (#alwho) moved to the page header. Search results open in a panel under the search box with arrow keys, Enter and Escape. Each menu opens as one panel with its groups side by side, aria-expanded on the buttons (CWNav.cascadeGroups / bind / place no longer used here; MENU and nav.js CW_NAV contract unchanged). Quick links show the first 4 plus All N. New Add vendor or building panel: vd_save (Prospect) and vd_act_account_save, both existing kinds; file uploads link to vendor-import.html and Admin Hub account-fsm.html. Alert rows lost the coloured stripe and got a category icon; tiles lost the dot and subtitle. Tokens: six step type scale 12/13/15/17/21/28, 44px controls, radius 6/11/18. Same alerts_list / alerts_set / alerts_assign / wt_assign payloads and the same data-* click contract.
+<!-- build 2026-12-03-ledger: Alerts card carries type ledger (vendor ledger change requests, LedgerRequests.gs lcrAlertItems_, key lcr:<id>) under Requests and reports, assigned to the FSM the vendor picked or Robert when none was picked. Vendors > Ledger Change Requests opens ledger-requests.html. Same alerts_list / alerts_set payloads.
+     build 2026-11-21-overhaul: home page overhaul. FSM scorecard strip above Alerts reads sc_get (Scorecard.gs, backend v205) and never a repo file; scorecard-pull.js is the morning CRM pull. Alerts are first (hero, photo band, helper card and the full poster removed). You are (#alwho) moved to the page header. Search results open in a panel under the search box with arrow keys, Enter and Escape. Each menu opens as one panel with its groups side by side, aria-expanded on the buttons (CWNav.cascadeGroups / bind / place no longer used here; MENU and nav.js CW_NAV contract unchanged). Quick links show the first 4 plus All N. New Add vendor or building panel: vd_save (Prospect) and vd_act_account_save, both existing kinds; file uploads link to vendor-import.html and Admin Hub account-fsm.html. Alert rows lost the coloured stripe and got a category icon; tiles lost the dot and subtitle. Tokens: six step type scale 12/13/15/17/21/28, 44px controls, radius 6/11/18. Same alerts_list / alerts_set / alerts_assign / wt_assign payloads and the same data-* click contract.
      build 2026-11-02-reported: Alerts card also carries type ovreported, the "Things to report to the property" section of an Ovation porter checklist (Property notified / Resolved), so the FSM sees what the porter reported without opening every checklist.
      build 2026-10-23-ovation: Alerts card carries Ovation Hub items (types ovcheck / ovreport from Ovation.gs ovAlertItems_) under Requests and reports: porter checklists to approve (one button, Approved) and Ovation staff reports plus porter emergencies / maintenance requests (Reviewed / Scheduled / Done). An EMERGENCY summary paints red. Same alerts_list / alerts_set payloads.
      build 2026-10-18-alerts: Alerts card redesigned. Six tiles (All alerts, Work tickets, Property supplies, Vendor supplies, Opportunity responses, Requests and reports), Mine / See all, No FSM matched always at the bottom. One row per work ticket with the supplies strip (YES with cost and receipt count, or NO) and a View full ticket PDF button (PDF Link column written by the Work Tickets script, per-ticket items from WorkTicketsHub.gs wtAlertItems_; the old rolled-up "N work tickets to bill" line still renders until that deploys). Work ticket reassigns post wt_assign. Same alerts_list / alerts_set / alerts_assign payloads. -->
@@ -742,6 +743,10 @@ var MENU = [
     "label": "Vendor Profile",
     "href": "https://citywidelv.github.io/cw-admin-hub/vendor-profile.html",
     "tag": "Admin"
+   },
+   {
+    "label": "Ledger Change Requests",
+    "href": "ledger-requests.html"
    },
    {
     "sub": "Directory",
@@ -1618,10 +1623,10 @@ tickets: { label:"Work tickets",          sub:"Create the CRM work order, bill i
 prop:    { label:"Property supplies",     sub:"The building needs stock",          empty:["No property supply reports.", "When a crew or night manager reports a building is out of something, it lands here."] },
 vend:    { label:"Vendor supplies",       sub:"Shop orders for their own kit",     empty:["No vendor shop orders.", "Orders vendors place on the Vendor Shop land here."] },
 opp:     { label:"Opportunity responses", sub:"Vendors replying to postings",      empty:["No replies waiting.", "Vendor replies to open postings land here."] },
-req:     { label:"Requests and reports",  sub:"Client asks, night reports, Ovation", empty:["Nothing to review.", "Client work requests, night manager reports, forms to review and Ovation Hub checklists and reports land here."] }
+req:     { label:"Requests and reports",  sub:"Client asks, night reports, Ovation", empty:["Nothing to review.", "Client work requests, night manager reports, vendor ledger change requests, forms to review and Ovation Hub checklists and reports land here."] }
 };
-var AL_TYPE_BUCKET = { ticket:"tickets", workdone:"tickets", supply:"prop", shop:"vend", posting:"opp", response:"opp", night:"req", workreq:"req", review:"req", ovcheck:"req", ovreport:"req", ovreported:"req" };
-var AL_KIND = { response:"Vendor reply", supply:"Property supplies", shop:"Vendor shop order", posting:"Open posting", night:"Night manager report", workreq:"Client work request", workdone:"Completed work order (form)", review:"Form to review", ticket:"Work ticket", ovcheck:"Ovation porter checklist to approve", ovreport:"Ovation report or request", ovreported:"Ovation porter reported to the property" };
+var AL_TYPE_BUCKET = { ticket:"tickets", workdone:"tickets", supply:"prop", shop:"vend", posting:"opp", response:"opp", night:"req", workreq:"req", review:"req", ovcheck:"req", ovreport:"req", ovreported:"req", ledger:"req" };
+var AL_KIND = { response:"Vendor reply", supply:"Property supplies", shop:"Vendor shop order", posting:"Open posting", night:"Night manager report", workreq:"Client work request", workdone:"Completed work order (form)", review:"Form to review", ticket:"Work ticket", ovcheck:"Ovation porter checklist to approve", ovreport:"Ovation report or request", ovreported:"Ovation porter reported to the property", ledger:"Vendor ledger change request" };
 var AL_VIEWKEY = "cwAlertsView", AL_TILEKEY = "cwAlertsTile";
 function alBucket(it){ return AL_TYPE_BUCKET[it.type] || "req"; }
 function alView(){ try{ return localStorage.getItem(AL_VIEWKEY) === "all" ? "all" : "mine"; }catch(e){ return "mine"; } }
@@ -1769,7 +1774,7 @@ out.push('<a class="aact" href="tel:' + esc(digits) + '">' + AL_ICON.phone + 'Ca
 }
 if(it.link){
 var lbl = it.type === "response" ? (/responses\.html/.test(it.link) ? "Open reply" : (/^Quoted\s/.test(it.summary || "") ? "Open quote" : "Open PDF"))
-: it.type === "posting" ? "Open replies page" : it.type === "ticket" ? "Open the billing queue" : it.type === "night" ? "Open report" : (it.type === "workreq" || it.type === "workdone" || it.type === "review") ? "Open submission" : it.type === "supply" ? "Open report" : it.type === "shop" ? "Open order" : it.type === "ovcheck" ? "Open checklist in review queue" : it.type === "ovreport" ? "Open in review queue" : it.type === "ovreported" ? "Open the checklist" : "Open sheet";
+: it.type === "posting" ? "Open replies page" : it.type === "ticket" ? "Open the billing queue" : it.type === "night" ? "Open report" : (it.type === "workreq" || it.type === "workdone" || it.type === "review") ? "Open submission" : it.type === "supply" ? "Open report" : it.type === "shop" ? "Open order" : it.type === "ovcheck" ? "Open checklist in review queue" : it.type === "ovreport" ? "Open in review queue" : it.type === "ovreported" ? "Open the checklist" : it.type === "ledger" ? "Open the request" : "Open sheet";
 out.push('<a class="aact" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + AL_ICON.open + esc(lbl) + '</a>');
 }
 return out;

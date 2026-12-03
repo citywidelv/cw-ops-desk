@@ -48,6 +48,10 @@ window.CW_NAV = {
      "tag": "Admin"
     },
     {
+     "label": "Ledger Change Requests",
+     "href": "ledger-requests.html"
+    },
+    {
      "sub": "Directory",
      "items": [
       {
