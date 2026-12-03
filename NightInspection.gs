@@ -58,9 +58,54 @@ var NI_REQ_TAB = 'Requests';
 var NI_TZ = 'America/Los_Angeles';
 var NI_LOW_SCORE = 8;   // under this = low_score flag
 // Nov 22 2026: the flags that put a recap in front of the FSM. One rule for the hub alert
-// (Alerts.gs alNight_), the recaps page (night-inspections.html ATTN) and the morning email
-// (NightDigest.gs NID_HOT).
-var NI_ATTN = /low_score|complaint|unresolved|fsm_action|standards_failed|fsm_ask_missed|uniform/;
+// (Alerts.gs alNight_), the recaps page (night-inspections.html isAttn) and the morning email
+// (NightDigest.gs nidHot_).
+// Dec 3 2026 (Robert Krause, approved by TJ): action items only. A recap alerts when the
+// night manager needs something from the office: an FSM follow up, supplies or uniforms
+// they listed, a crew out of uniform, or a crew name with no background check. A low score,
+// a problem still open and an FSM question that came back No stay on the recap as tags and
+// no longer alert on their own (a standing check answered "Couldn't" at a 24 hour building
+// was flagging good recaps). A complaint or a standard not met now REQUIRES the FSM follow
+// up on the form (niForceFsm_ backs that up here), so those two always alert.
+// Use niAttn_(row, submittedMs) everywhere; NI_ATTN is only the flag half of the rule.
+var NI_ATTN = /(^|,)\s*(fsm_action|complaint|standards_failed|uniform)\s*(,|$)/;
+// Supplies and background checks start alerting with the recaps filed from this point on,
+// so the change did not put two weeks of old recaps on every FSM's list at once.
+var NI_ACTION_FROM = new Date('2026-12-03T12:00:00-08:00').getTime();
+function niFlagHas_(flags, k) { return (',' + niStr_(flags).replace(/\s/g, '') + ',').indexOf(',' + k + ',') >= 0; }
+// Supplies or uniforms the night manager listed in the supplies section. The closet answer
+// "EnvirOx is low" alone does not count: it is a tag, not an order.
+function niSupplyAsk_(r) { return niStr_(r.supplies_needed) === 'Yes' || niStr_(r.uniforms_needed) === 'Yes'; }
+function niAttn_(r, ms) {
+  if (NI_ATTN.test(niStr_(r.flags))) return true;
+  if (ms && ms < NI_ACTION_FROM) return false;
+  return niFlagHas_(r.flags, 'crew_unverified') || niSupplyAsk_(r);
+}
+// The action items on a recap, in the order the office reads them. Codes match NID_FLAG.
+function niActions_(r, ms) {
+  var a = [];
+  if (niFlagHas_(r.flags, 'fsm_action') || niStr_(r.fsm_action_needed) === 'Yes') a.push('fsm_action');
+  if (niFlagHas_(r.flags, 'complaint')) a.push('complaint');
+  if (niFlagHas_(r.flags, 'standards_failed')) a.push('standards_failed');
+  var fresh = !ms || ms >= NI_ACTION_FROM;
+  if (fresh && niStr_(r.supplies_needed) === 'Yes') a.push('supplies');
+  if (fresh && niStr_(r.uniforms_needed) === 'Yes') a.push('uniform_order');
+  if (niFlagHas_(r.flags, 'uniform')) a.push('uniform');
+  if (fresh && niFlagHas_(r.flags, 'crew_unverified')) a.push('crew_unverified');
+  return a;
+}
+// A complaint or a standard not met always carries the FSM follow up. The form requires it;
+// this covers a phone still running an older copy of the page, so nothing slips through.
+function niForceFsm_(r) {
+  var why = [];
+  if (r.complaint_flag === 'TRUE') why.push('Client complaint' + (r.complaint_what ? ': ' + niStr_(r.complaint_what).slice(0, 200) : ''));
+  if (r.standards_failed) why.push('Standard not met: ' + niStr_(r.standards_failed).split('\n').map(function (l) { return l.split('|')[0].trim(); }).filter(String).join('; '));
+  if (!why.length) return false;
+  if (r.fsm_action_needed === 'Yes' && niStr_(r.fsm_action_note)) return false;
+  r.fsm_action_needed = 'Yes';
+  if (!niStr_(r.fsm_action_note)) r.fsm_action_note = why.join('. ') + '. (The night manager did not add a note.)';
+  return true;
+}
 var NI_PHOTO_MAX = 60;  // photos filed per recap. Every one is kept in Drive and linked on the row.
 var NI_PDF_MAX = 30;    // photos embedded in the PDF. Category photos first, then General condition.
                         // Past this the PDF says how many more are in the photo folder.
@@ -613,7 +658,11 @@ function niFlags_(r) {
   if (r.fsm_action_needed === 'Yes') f.push('fsm_action');
   if (r.vendor_matched === 'FALSE' && r.vendor_name) f.push('unmatched_vendor');
   if (r.account_matched === 'FALSE' && r.account_name) f.push('unmatched_account');
-  if (r.supplies_needed === 'Yes' || r.uniforms_needed === 'Yes' || r.envirox_low === 'Yes') f.push('supplies');
+  // Dec 3 2026: supplies = what the night manager listed. Uniforms to order and the closet
+  // answer "EnvirOx is low" carry their own codes (rows before this date put all three under supplies).
+  if (r.supplies_needed === 'Yes') f.push('supplies');
+  if (r.uniforms_needed === 'Yes') f.push('uniform_order');
+  if (r.envirox_low === 'Yes') f.push('envirox_low');
   if (r.crew_seen === 'Yes' && (r.crew_uniform === 'No' || r.crew_uniform === 'Some of them')) f.push('uniform');
   if (r.crew_unverified) f.push('crew_unverified');
   if (r.standards_failed) f.push('standards_failed');
@@ -663,6 +712,7 @@ function niSubmit_(data) {
     if (r.crew_names) {
       try { niCrew_(r); } catch (ce) { r.crew_unverified = ''; r.crew_check = ''; }
     }
+    niForceFsm_(r);
 
     var stem = reportDate + ' - ' + (niSafe_(r.account_name) || 'Building') + ' - ' + (niSafe_(r.vendor_name) || 'No company') + ' - '
       + (niSafe_(niLastName_(r.nm_name)) || 'NM') + ' - ' + r.reason + (r.score !== '' ? ' - ' + r.score : '');
@@ -718,7 +768,7 @@ function niSubmit_(data) {
     try { if (typeof nrAnswer_ === 'function') answered = nrAnswer_(r); } catch (re) {}
 
     niHistoryPatch_(mkt, r);
-    return niOut_({ ok: true, inspection_id: id, pdf_url: pdf.url, photo_count: links.length, flags: r.flags, flagged: NI_ATTN.test(r.flags), route: answered, crew_check: r.crew_check });
+    return niOut_({ ok: true, inspection_id: id, pdf_url: pdf.url, photo_count: links.length, flags: r.flags, flagged: niAttn_(r, now.getTime()), route: answered, crew_check: r.crew_check });
   } finally { lock.releaseLock(); }
 }
 
@@ -875,7 +925,7 @@ function niPdf_(r, embeds, stem, mkt, reportDate, more) {
   function row(label, val) { return val === '' || val == null ? '' : '<tr><th>' + e(label) + '</th><td>' + e(val).replace(/\n/g, '<br>') + '</td></tr>'; }
   function sec(title, rows) { var body = rows.join(''); return body ? '<h2>' + e(title) + '</h2><table>' + body + '</table>' : ''; }
   var flags = r.flags || niFlags_(r);
-  var flagNames = { low_score: 'Low score', complaint: 'Complaint', unresolved: 'Unresolved', fsm_action: 'FSM action', unmatched_vendor: 'Company not in directory', unmatched_account: 'Building not in directory', supplies: 'Supplies', uniform: 'Uniform', crew_unverified: 'Crew not background checked', standards_failed: 'Standard not met', fsm_ask_missed: 'FSM ask not met' };
+  var flagNames = { low_score: 'Low score', complaint: 'Complaint', unresolved: 'Unresolved', fsm_action: 'FSM action', unmatched_vendor: 'Company not in directory', unmatched_account: 'Building not in directory', supplies: 'Supplies', uniform_order: 'Uniforms needed', envirox_low: 'EnvirOx low', uniform: 'Crew out of uniform', crew_unverified: 'Crew not background checked', standards_failed: 'Standard not met', fsm_ask_missed: 'FSM ask not met' };
   // Plain red text, not chips: the HTML-to-PDF converter drops inline-block backgrounds.
   var flagHtml = flags ? '<div class="flags">Flags: ' + flags.split(',').map(function (f) { return e(flagNames[f] || f); }).join(' &middot; ') + '</div>' : '';
   var scoreHtml = r.score !== '' ? '<div class="score' + (Number(r.score) < NI_LOW_SCORE ? ' low' : '') + '"><b>' + e(r.score) + '</b><span>/10</span></div>' : '';
@@ -1160,6 +1210,7 @@ function niEdit_(data) {
       r.crew_unverified = ''; r.crew_check = '';
       if (r.crew_names) { try { niCrew_(r); } catch (ce) {} }
     }
+    if (['reason', 'complaint_flag', 'standards_failed'].some(function (k) { return keys.indexOf(k) >= 0; })) niForceFsm_(r);
     var now = new Date();
     r.edited_at = Utilities.formatDate(now, NI_TZ, 'yyyy-MM-dd HH:mm');
     r.edited_by = editor;

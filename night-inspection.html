@@ -467,7 +467,7 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;padding:12px 0;min
 </div>
 <div class="card" id="supCard">
 <label class="f">Does the building need supplies?</label>
-<div class="sub">Toilet paper, soap, liners. This goes to the supply order, not to the FSM.</div>
+<div class="sub">Toilet paper, soap, liners. The office gets an alert to order what you list.</div>
 <div class="chips" id="bsup"><button class="chip" data-v="Yes" type="button">Yes</button><button class="chip" data-v="No" type="button">No</button></div>
 <div id="bsupW" class="hidden">
 <label class="tick"><input type="checkbox" data-bs="Toilet paper"><span>Toilet paper</span></label>
@@ -478,7 +478,7 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;padding:12px 0;min
 <label class="f">Anything else for the building?</label><input type="text" id="bsupOther" placeholder="Say what and how many">
 </div>
 <label class="f">Does the crew need anything?</label>
-<div class="sub">Chemicals, shirts, equipment. This goes to the vendor order.</div>
+<div class="sub">Chemicals, shirts, equipment. The office gets an alert to order what you list.</div>
 <div class="chips" id="vsup"><button class="chip" data-v="Yes" type="button">Yes</button><button class="chip" data-v="No" type="button">No</button></div>
 <div id="vsupW" class="hidden">
 <label class="tick"><input type="checkbox" data-vs="EnvirOx case"><span>EnvirOx, another case</span></label>
@@ -493,14 +493,15 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;padding:12px 0;min
 </div>
 </div>
 <div class="card">
-<label class="f">Is there a problem the FSM must handle first thing tomorrow?</label>
-<div class="sub">A low score, an open problem, a complaint or a standard not met is flagged for the FSM on its own. Say Yes only for something else they must do first.</div>
+<label class="f">Does the FSM need to follow up on this building?</label>
+<div class="sub" id="fsmSub">The FSM only gets an alert when you say Yes. Say Yes when they need to do something, like a problem still open or a clean they should know about. Supplies and uniforms go in the supplies section above.</div>
+<div id="fsmMust" class="note hidden" style="margin-top:10px"><b>FSM follow up is required.</b> <span id="fsmMustWhy"></span> Tell the FSM what they need to do.</div>
 <div class="chips" id="fsmAct"><button class="chip" data-v="Yes" type="button">Yes</button><button class="chip" data-v="No" type="button">No</button></div>
 <div id="fsmConfirm" class="confirm hidden">
-<p><b>Are you sure?</b> The FSM will read your whole report anyway. Use this only when something must be handled before anything else tomorrow. Supplies, soap and chemicals go in the supplies section above, not here.</p>
-<div class="chips"><button class="chip" id="fsmYes" type="button">Yes, this is a real problem</button><button class="chip" id="fsmNo" type="button">No, take it back</button></div>
+<p><b>Send this to the FSM?</b> They get an alert first thing tomorrow. Use it when they need to do something. Supplies, soap and chemicals go in the supplies section above, not here.</p>
+<div class="chips"><button class="chip" id="fsmYes" type="button">Yes, alert the FSM</button><button class="chip" id="fsmNo" type="button">No, take it back</button></div>
 </div>
-<div id="fsmNoteW" class="hidden"><label class="f">What does the FSM need to handle?</label><textarea id="fsm_action_note" placeholder="Say what happened and what they need to do"></textarea></div>
+<div id="fsmNoteW" class="hidden"><label class="f">What does the FSM need to do?</label><textarea id="fsm_action_note" placeholder="Say what happened and what they need to do"></textarea></div>
 </div>
 <div class="card" id="depCard">
 <label class="f" for="departure">Time you left <span class="req">*</span></label>
@@ -579,7 +580,7 @@ function fresh(){
     closet_checked:"", closet_organized:"", sds_present:"", chemicals_labelled:"", chemicals_on_hand:"", equipment_ok:"", envirox_low:"", closet_notes:"",
     complaint_what:"", complaint_areas:"", complaint_channel:"", complaint_verified:"", complaint_root_cause:"", complaint_agreed_fix:"", complaint_resolved:"", complaint_blocker:"", crm_closed:"",
     issues_resolved:"", issue_resolution:"", issue_remaining:"", issue_owner:"", issue_due:"",
-    summary:"", summary_auto:"", fsm_action_needed:"", fsm_action_note:"", fsm_confirmed:false,
+    summary:"", summary_auto:"", fsm_action_needed:"", fsm_action_note:"", fsm_confirmed:false, fsm_forced:false,
     bsup:"", building_supplies:[], bsup_other:"", vsup:"", vendor_supplies:[], vsup_other:"",
     photos: [] };  // {id, label, file_id, preview, status}
 }
@@ -612,6 +613,28 @@ function showsPhotos(){ return R() && R()!=="Phone only"; }
 function showsTimes(){ return R()!=="Phone only" && R()!=="Photos from crew"; }
 function screen3Needed(){ return R()!=="Phone only"; }
 
+/* Dec 3 2026 (Robert Krause, approved by TJ): the FSM follow up is the only thing on this page
+   that alerts the FSM, so it is REQUIRED when a complaint or a standard not met is marked.
+   The Yes / No choice is taken away and the note must be written. The server applies the
+   same rule (niForceFsm_ in NightInspection.gs) for a phone running an older copy of the page. */
+function fsmWhy(){
+  var w = [];
+  if (complaintOn()) w.push("a client complaint");
+  var sf = inBuilding() ? stdFailed().length : 0;
+  if (sf) w.push(sf === 1 ? "a standard not met" : sf + " standards not met");
+  return w;
+}
+function fsmRequired(){ return fsmWhy().length > 0; }
+function fsmRule(){
+  var why = fsmWhy(), must = why.length > 0;
+  if (must && (S.fsm_action_needed!=="Yes" || !S.fsm_confirmed)){ S.fsm_action_needed = "Yes"; S.fsm_confirmed = true; S.fsm_forced = true; paintChips("fsmAct", "data-v", "Yes"); }
+  /* The reason went away (the standard was changed back to met) and nothing was written: ask again. */
+  if (!must && S.fsm_forced){ S.fsm_forced = false; if (!String(S.fsm_action_note||"").trim()){ S.fsm_action_needed = ""; S.fsm_confirmed = false; paintChips("fsmAct", "data-v", ""); } }
+  if (must) $("fsmMustWhy").textContent = "You marked " + why.join(" and ") + ".";
+  show("fsmMust", must); show("fsmSub", !must); show("fsmAct", !must);
+  show("fsmConfirm", !must && S.fsm_action_needed==="Yes" && !S.fsm_confirmed);
+  show("fsmNoteW", S.fsm_action_needed==="Yes" && S.fsm_confirmed);
+}
 function applyRules(){
   show("cflagRow", R()!=="Client complained" && !S.order);
   show("timingCard", inBuilding());
@@ -649,8 +672,7 @@ function applyRules(){
   show("issuesCard", physical() || R()==="Photos from crew");
   show("issFixW", S.issues_resolved==="Yes");
   show("issOpenW", S.issues_resolved==="No");
-  show("fsmConfirm", S.fsm_action_needed==="Yes" && !S.fsm_confirmed);
-  show("fsmNoteW", S.fsm_action_needed==="Yes" && S.fsm_confirmed);
+  fsmRule();
   show("supCard", R()!=="Phone only");
   show("bsupW", S.bsup==="Yes");
   show("vsupW", S.vsup==="Yes");
@@ -1064,6 +1086,7 @@ function paintProg(){
   if (S.screen===1) paintRoute();
   if (S.screen===3) { paintNs(); paintStd(); paintAsk(); }
   if (S.screen===4) renderPhotoRows();
+  if (S.screen===5 || S.screen===6) fsmRule();
   if (S.screen===6) renderReview();
   window.scrollTo(0,0);
   if (!isDone && moved){ var h1 = $("s"+S.screen).querySelector("h1"); if (h1) try { h1.focus({preventScroll:true}); } catch(e){} }
@@ -1134,12 +1157,14 @@ function validate(n){
     if (!S.summary.trim() && R()!=="Photos from crew") return bad("Add the summary. Tap Write it from my answers to start.", "summary");
     if (R()!=="Phone only" && !S.bsup) return bad("Does the building need supplies?", "bsup");
     if (R()!=="Phone only" && !S.vsup) return bad("Does the crew need anything?", "vsup");
-    if (!S.fsm_action_needed) return bad("Is there a problem the FSM must handle tomorrow?", "fsmAct");
-    if (S.fsm_action_needed==="Yes" && !S.fsm_confirmed) return bad("Confirm the FSM problem, or take it back.", "fsmConfirm");
-    if (S.fsm_action_needed==="Yes" && !S.fsm_action_note.trim()) return bad("Say what the FSM needs to handle.", "fsm_action_note");
+    fsmRule();
+    if (!S.fsm_action_needed) return bad("Does the FSM need to follow up?", "fsmAct");
+    if (S.fsm_action_needed==="Yes" && !S.fsm_confirmed) return bad("Confirm the FSM follow up, or take it back.", "fsmConfirm");
+    if (S.fsm_action_needed==="Yes" && !S.fsm_action_note.trim()) return bad(fsmRequired() ? "You marked " + fsmWhy().join(" and ") + ". Say what the FSM needs to do." : "Say what the FSM needs to do.", "fsm_action_note");
     if (showsTimes() && !S.departure) return bad("Enter the time you left, or tap Now.", "departure");
   }
   if (n===6){
+    if (fsmRequired() && !String(S.fsm_action_note||"").trim()) return bad("You marked " + fsmWhy().join(" and ") + ". Tap Edit next to FSM follow up and say what the FSM needs to do.", "review");
     if (showsTimes() && (!S.arrival || !S.departure)) return bad("Fill in both times.", "timeCard");
     if (showsTimes() && minutesIn() > 600) return bad("The times add up to over 10 hours. Fix the time you walked in or the time you left.", "timeCard");
   }
@@ -1184,7 +1209,7 @@ function renderReview(){
   if (physical() || R()==="Photos from crew") add("Everything fixed", S.issues_resolved + (S.issue_remaining?"\nLeft: "+S.issue_remaining:"") + (S.issue_resolution?"\n"+S.issue_resolution:""), 5);
   if (R()!=="Phone only") add("Building needs", S.bsup==="Yes" ? S.building_supplies.concat(S.bsup_other?[S.bsup_other]:[]).join(", ") || "Yes (nothing listed)" : "Nothing", 5);
   if (R()!=="Phone only") add("Crew needs", S.vsup==="Yes" ? S.vendor_supplies.concat(S.vsup_other?[S.vsup_other]:[]).join(", ") || "Yes (nothing listed)" : "Nothing", 5);
-  add("FSM must handle tomorrow", S.fsm_action_needed==="Yes" ? S.fsm_action_note : "No", 5);
+  add("FSM follow up", S.fsm_action_needed==="Yes" ? S.fsm_action_note : "No", 5);
   add("Summary", S.summary, 5);
   $("review").innerHTML = rows.map(function(r){ return '<div class="rev"><button class="linkbtn edit" type="button" data-go="'+r.scr+'">Edit</button><div class="k">'+esc(r.k)+'</div><div class="v'+(r.v?'':' empty')+'">'+(r.v?esc(r.v):'Nothing entered')+'</div></div>'; }).join("");
   Array.prototype.forEach.call($("review").querySelectorAll("[data-go]"), function(b){ b.addEventListener("click", function(){ S.screen = Number(b.getAttribute("data-go")); save(); paintProg(); }); });
@@ -1221,8 +1246,9 @@ function payload(){
   b.supplies_note = [bl.length?"Building: "+bl.join(", "):"", vl.length?"Crew: "+vl.join(", "):""].filter(String).join(" | ");
   b.crew_names = S.crew_seen==="Yes" ? S.crew_known.concat(S.crew_names.map(function(n){ return n.trim(); }).filter(String)).join("\n") : "";
   delete b.crew_known;
-  ["bsup","bsup_other","vsup","vsup_other","fsm_confirmed","summary_auto"].forEach(function(k){ delete b[k]; });
+  ["bsup","bsup_other","vsup","vsup_other","fsm_confirmed","fsm_forced","summary_auto"].forEach(function(k){ delete b[k]; });
   if (S.fsm_action_needed==="Yes" && !S.fsm_confirmed){ b.fsm_action_needed = "No"; b.fsm_action_note = ""; }
+  if (fsmRequired()) b.fsm_action_needed = "Yes";
   if (!inBuilding()){ ["dispensers_ok","trash_ok","restrooms_ok","standards","standards_failed","standards_met"].forEach(function(k){ b[k]=""; }); }
   b.prior_complaints = S.prior_complaints || "";
   b.route_answers = askAnswers();
@@ -1324,9 +1350,9 @@ chipGroup("compVer", "data-v", function(){ return S.complaint_verified; }, funct
 chipGroup("compRes", "data-v", function(){ return S.complaint_resolved; }, function(v){ S.complaint_resolved = v; });
 chipGroup("compCrm", "data-v", function(){ return S.crm_closed; }, function(v){ S.crm_closed = v; });
 chipGroup("issRes", "data-v", function(){ return S.issues_resolved; }, function(v){ S.issues_resolved = v; });
-chipGroup("fsmAct", "data-v", function(){ return S.fsm_action_needed; }, function(v){ S.fsm_action_needed = v; if (v!=="Yes"){ S.fsm_confirmed = false; S.fsm_action_note = ""; $("fsm_action_note").value = ""; } });
+chipGroup("fsmAct", "data-v", function(){ return S.fsm_action_needed; }, function(v){ if (fsmRequired()) return; S.fsm_action_needed = v; S.fsm_forced = false; if (v!=="Yes"){ S.fsm_confirmed = false; S.fsm_action_note = ""; $("fsm_action_note").value = ""; } });
 $("fsmYes").addEventListener("click", function(){ S.fsm_confirmed = true; applyRules(); save(); $("fsm_action_note").focus(); });
-$("fsmNo").addEventListener("click", function(){ S.fsm_action_needed = "No"; S.fsm_confirmed = false; paintChips("fsmAct", "data-v", "No"); applyRules(); save(); });
+$("fsmNo").addEventListener("click", function(){ if (fsmRequired()) return; S.fsm_action_needed = "No"; S.fsm_confirmed = false; paintChips("fsmAct", "data-v", "No"); applyRules(); save(); });
 chipGroup("bsup", "data-v", function(){ return S.bsup; }, function(v){ S.bsup = v; if (v!=="Yes"){ S.building_supplies = []; S.bsup_other = ""; $("bsupOther").value = ""; paintSup(); } });
 chipGroup("vsup", "data-v", function(){ return S.vsup; }, function(v){ S.vsup = v; if (v!=="Yes"){ S.vendor_supplies = []; S.vsup_other = ""; $("vsupOther").value = ""; paintSup(); } });
 function paintSup(){
@@ -1550,7 +1576,7 @@ $("aiBtn").addEventListener("click", function(){
   if (S.issues_resolved) lines.push("Everything fixed before I left: " + S.issues_resolved + (S.issue_remaining ? ". Left: " + S.issue_remaining : "") + (S.issue_resolution ? ". " + S.issue_resolution : ""));
   if (S.bsup==="Yes") lines.push("Building needs: " + S.building_supplies.concat(S.bsup_other?[S.bsup_other]:[]).join(", "));
   if (S.vsup==="Yes") lines.push("Crew needs: " + S.vendor_supplies.concat(S.vsup_other?[S.vsup_other]:[]).join(", "));
-  if (S.fsm_action_needed==="Yes" && S.fsm_confirmed) lines.push("FSM must handle tomorrow: " + S.fsm_action_note);
+  if (S.fsm_action_needed==="Yes" && S.fsm_confirmed) lines.push("FSM follow up: " + S.fsm_action_note);
   if (S.summary.trim()) lines.push("My own notes: " + S.summary.trim());
   var text = lines.join("\n");
   var done = function(ok){ $("aiHint").textContent = ok ? "Your notes are copied. The AI tool is opening. Tap Try in chat (tap Install first if it asks), paste your notes, answer its questions, then paste the recap back into the box below." : "Could not copy. Type your notes in the AI tool, then paste what it writes here."; window.open("https://chatgpt.com/plugins/plugin_dae1a8b6b7b48191a110e4d88c51c485", "_blank"); };

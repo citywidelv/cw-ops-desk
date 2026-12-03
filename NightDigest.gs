@@ -67,21 +67,29 @@ var NID_REPLY = { lv: 'lvservicecall@gocitywide.com', nnv: 'rnservicecall@gocity
 // NightInspection.gs). A building or company that is not in the directory already goes to
 // the office through ni_request, and a crew name with no background check goes to the ops
 // admin, so neither puts a recap in front of the FSM.
+// Dec 3 2026 (Robert Krause, approved by TJ): action items only. A recap goes in "Needs a look"
+// when the night manager needs something from the office: an FSM follow up (required on the
+// form when a complaint or a standard not met is marked), supplies or uniforms they listed, a
+// crew out of uniform, or a crew name with no background check. A low score, a problem still
+// open and an FSM question that came back No stay on the recap as tags and no longer put it
+// in "Needs a look". The rule itself is niAttn_ / niActions_ in NightInspection.gs.
 var NID_FLAG = {
   complaint: 'Complaint',
-  fsm_action: 'Night manager asked for you',
+  fsm_action: 'FSM follow up',
   low_score: 'Low score',
   unresolved: 'Still open',
   standards_failed: 'Standard not met',
   fsm_ask_missed: 'Your question came back No',
-  uniform: 'Uniform',
+  uniform: 'Crew out of uniform',
+  uniform_order: 'Uniforms needed',
+  envirox_low: 'EnvirOx low',
   unmatched_vendor: 'Company not in the directory',
   unmatched_account: 'Building not in the directory',
-  supplies: 'Supplies',
-  crew_unverified: 'Crew name with no background check'
+  supplies: 'Supplies needed',
+  crew_unverified: 'Background check needed'
 };
-var NID_HOT = ['complaint', 'fsm_action', 'low_score', 'unresolved', 'standards_failed', 'fsm_ask_missed', 'uniform'];
-var NID_RANK = { complaint: 0, fsm_action: 1, unresolved: 2, low_score: 3, standards_failed: 4, fsm_ask_missed: 5, uniform: 6 };
+var NID_HOT = ['fsm_action', 'complaint', 'standards_failed', 'supplies', 'uniform_order', 'uniform', 'crew_unverified'];
+var NID_RANK = { fsm_action: 0, complaint: 1, standards_failed: 2, supplies: 3, uniform_order: 4, uniform: 5, crew_unverified: 6 };
 var NID_EXPECT = 5;   // in-building recaps expected from each night manager on a weekday night
 var NID_BUDGET = 90000;   // characters this block may add to an email
 
@@ -97,8 +105,24 @@ function nidTs_(v) {
   return isNaN(t) ? 0 : t;
 }
 function nidFmt_(ms, f) { return Utilities.formatDate(new Date(ms), NI_TZ, f); }
-function nidFlags_(r) { return nidStr_(r.flags).split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
-function nidHot_(r) { return nidFlags_(r).filter(function (f) { return NID_HOT.indexOf(f) >= 0; }); }
+// Flag codes for display. Rows filed before Dec 3 2026 put listed supplies, uniforms to order
+// and the closet answer "EnvirOx is low" all under 'supplies'; they are split here by the
+// row's own answers so an old recap reads the same as a new one.
+function nidFlags_(r) {
+  var out = [];
+  nidStr_(r.flags).split(',').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (f) {
+    if (f !== 'supplies') { if (out.indexOf(f) < 0) out.push(f); return; }
+    if (nidStr_(r.supplies_needed) === 'Yes' && out.indexOf('supplies') < 0) out.push('supplies');
+    if (nidStr_(r.uniforms_needed) === 'Yes' && out.indexOf('uniform_order') < 0) out.push('uniform_order');
+    if (nidStr_(r.envirox_low) === 'Yes' && out.indexOf('envirox_low') < 0) out.push('envirox_low');
+  });
+  return out;
+}
+// The action items on a recap (niActions_ in NightInspection.gs), in NID_RANK order.
+function nidHot_(r) {
+  var a = niActions_(r, Number(r._ts) || 0);
+  return a.sort(function (x, y) { return NID_RANK[x] - NID_RANK[y]; });
+}
 function nidCut_(s, n) { s = nidStr_(s).replace(/\*\*/g, '').replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '...' : s; }
 function nidPlural_(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
 
@@ -207,7 +231,7 @@ function nidJfRows_(market, key, keep) {
     if (/^no/i.test(g(NID_JQ.resolved))) fl.push('unresolved');
     if (r.fsm_action_needed === 'Yes') fl.push('fsm_action');
     if (/^no/i.test(g(NID_JQ.uniform))) { fl.push('uniform'); r.crew_uniform = 'Not all in uniform'; }
-    if (/^yes/i.test(g(NID_JQ.supplies))) fl.push('supplies');
+    if (/^yes/i.test(g(NID_JQ.supplies))) { fl.push('supplies'); r.supplies_needed = 'Yes'; }
     r.flags = fl.join(',');
     out.push(r);
   }
@@ -432,10 +456,9 @@ function nidLinks_(r, key) {
   if (n && r.photo_folder_url) a.push(link(nidPlural_(n, 'photo'), r.photo_folder_url));
   return a.join(' &middot; ');
 }
-function nidChips_(codes) {
+function nidChips_(codes, hot) {
   var F = CW_HTML_F;
   return codes.map(function (f) {
-    var hot = NID_HOT.indexOf(f) >= 0;
     return '<span style="display:inline-block;margin:4px 4px 0 0;padding:2px 10px;border-radius:18px;font-size:12px;font-weight:bold;' +
       (hot ? 'background:#D22730;color:#ffffff;' : 'background:#ffffff;color:#2D2A26;border:1px solid #2D2A26;') + '">' + nidE_(NID_FLAG[f] || f) + '</span>';
   }).join('');
@@ -465,8 +488,14 @@ function nidCard_(r, key) {
     add('Closed in CRM', r.crm_closed);
   }
   add('How it was fixed', r.issue_resolution);
-  if (hot.indexOf('unresolved') >= 0) add('Still open', [r.issue_remaining, r.issue_owner, r.issue_due ? 'by ' + r.issue_due : ''].map(nidStr_).filter(Boolean).join(' | '));
-  if (hot.indexOf('uniform') >= 0) add('Uniform', [r.crew_uniform, r.crew_uniform_note].map(nidStr_).filter(Boolean).join('. '));
+  if (nidFlags_(r).indexOf('unresolved') >= 0) add('Still open', [r.issue_remaining, r.issue_owner, r.issue_due ? 'by ' + r.issue_due : ''].map(nidStr_).filter(Boolean).join(' | '));
+  if (hot.indexOf('supplies') >= 0 || hot.indexOf('uniform_order') >= 0) {
+    add('Building needs', nidStr_(r.building_supplies).split('\n').map(nidStr_).filter(Boolean).join(', '));
+    add('Crew needs', nidStr_(r.vendor_supplies).split('\n').map(nidStr_).filter(Boolean).join(', '));
+    if (!nidStr_(r.building_supplies) && !nidStr_(r.vendor_supplies)) add('Supplies', r.supplies_note || 'Asked for on the Jotform. Open the recap for the list.');
+  }
+  if (hot.indexOf('uniform') >= 0) add('Crew out of uniform', [r.crew_uniform, r.crew_uniform_note].map(nidStr_).filter(Boolean).join('. '));
+  if (hot.indexOf('crew_unverified') >= 0) add('Background check needed', nidStr_(r.crew_unverified).split('\n').map(nidStr_).filter(Boolean).join(', '));
   var rowsHtml = det.map(function (p) {
     return '<div style="padding-top:8px;"><span style="font-size:12px;color:#636466;">' + nidE_(p[0]) + '</span><br>' + nidE_(nidCut_(p[1], 400)) + '</div>';
   }).join('');
@@ -482,7 +511,7 @@ function nidCard_(r, key) {
     '<td style="' + F + 'font-size:16px;font-weight:bold;color:#2D2A26;line-height:1.3;">' + nidE_(r.account_name) + '</td>' +
     '<td align="right" style="white-space:nowrap;vertical-align:top;">' + nidScore_(r) + '</td></tr></table>' +
     '<div style="font-size:12px;color:#636466;padding-top:4px;">' + nidE_(nidMeta_(r)) + '</div>' +
-    '<div>' + nidChips_(hot) + '</div>' +
+    '<div>' + nidChips_(hot, true) + nidChips_(nidFlags_(r).filter(function (f) { return hot.indexOf(f) < 0 && /^(low_score|unresolved|fsm_ask_missed|envirox_low)$/.test(f); }), false) + '</div>' +
     (asked ? '<div style="font-size:12px;font-weight:bold;padding-top:12px;">What you asked them to check</div>' + asked : '') +
     rowsHtml +
     '<div style="padding-top:12px;font-size:12px;">' + nidLinks_(r, key) + '</div>' +
@@ -492,15 +521,15 @@ function nidCard_(r, key) {
 // would otherwise run past the size Gmail accepts (a week of recaps).
 function nidLine_(r, key, brief) {
   var F = CW_HTML_F;
-  var hot = nidHot_(r).length > 0, mi = nidMins_(r);
-  var codes = nidFlags_(r).filter(function (f) { return NID_HOT.indexOf(f) < 0; });
+  var acts = nidHot_(r), hot = acts.length > 0, mi = nidMins_(r);
+  var codes = nidFlags_(r).filter(function (f) { return acts.indexOf(f) < 0; });
   var when = r._src === 'jotform' && !r._timeKnown ? nidWhen_(r) : nidFmt_(r._ts, 'EEE h:mm a');
   return '<tr><td style="padding:10px 10px 10px 0;border-bottom:1px solid #D4D4D4;vertical-align:top;' + F + 'font-size:12px;line-height:1.5;color:#636466;">' +
     '<span style="font-size:14px;font-weight:bold;color:#2D2A26;">' + nidE_(r.account_name) + '</span><br>' +
     nidE_([when, r.nm_name, r.reason, mi !== null ? mi + ' min' : '', r.vendor_name, r._src === 'jotform' ? 'Jotform' : ''].map(nidStr_).filter(Boolean).join(' \u00b7 ')) +
     (hot ? '<br><b style="color:#B01F27;">Needs a look.' + (brief ? '' : ' Details above.') + '</b>'
       : (!brief && r.summary ? '<br><span style="color:#2D2A26;">' + nidE_(nidCut_(r.summary, 200)) + '</span>' : '')) +
-    (!brief && codes.length ? '<br>' + nidChips_(codes) : '') +
+    (!brief && codes.length ? '<br>' + nidChips_(codes, false) : '') +
     (brief ? '' : '<br>' + nidLinks_(r, key)) + '</td>' +
     '<td width="1%" align="right" style="padding:10px 0;border-bottom:1px solid #D4D4D4;white-space:nowrap;vertical-align:top;">' + nidScore_(r) + '</td></tr>';
 }

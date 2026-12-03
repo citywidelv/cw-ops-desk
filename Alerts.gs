@@ -401,8 +401,14 @@ function alShop_(accounts, idx) {
 // an FSM question that came back No, crew out of uniform). Only recaps filed from
 // AL_NI_AUTO_FROM on, so the change did not put 45 days of old recaps on every FSM's list.
 // Marking one Handled here or on night-inspections.html writes the same Alert Status row.
+// Dec 3 2026 (Robert Krause, approved by TJ): action items only. The rule is niAttn_ in
+// NightInspection.gs: the night manager asked for the FSM, listed supplies or uniforms, saw a
+// crew out of uniform, or met a crew member with no background check. A low score, a problem
+// still open and an FSM question that came back No no longer raise an alert on their own.
+// The summary leads with what is needed, so the list reads as a to-do list.
 var AL_NI_AUTO_FROM = new Date('2026-11-22T00:00:00-08:00').getTime();
-var AL_NI_WORDS = { low_score: 'low score', complaint: 'client complaint', unresolved: 'problem still open', standards_failed: 'standard not met', fsm_ask_missed: 'FSM question came back No', uniform: 'crew out of uniform' };
+var AL_NI_WORDS = { complaint: 'client complaint', standards_failed: 'standard not met', uniform: 'crew out of uniform' };
+function alNiLine_(v, n) { return alStr_(v).split('\n').map(function (x) { return x.trim(); }).filter(String).join(', ').slice(0, n || 200); }
 function alNight_() {
   var items = [];
   if (typeof niSS_ !== 'function' || typeof niTab_ !== 'function') return items;
@@ -413,15 +419,22 @@ function alNight_() {
     if (!id) return;
     var when = alDate_(r.submitted_at);
     var asked = alStr_(r.fsm_action_needed) === 'Yes';
-    var auto = typeof NI_ATTN !== 'undefined' && NI_ATTN.test(alStr_(r.flags)) && !!when && when.getTime() >= AL_NI_AUTO_FROM;
+    var ms = when ? when.getTime() : 0;
+    var auto = typeof niAttn_ === 'function' && niAttn_(r, ms) && !!when && ms >= AL_NI_AUTO_FROM;
     if (!asked && !auto) return;
     if (!alFresh_(when, AL_DAYS)) return;
+    var acts = typeof niActions_ === 'function' ? niActions_(r, ms) : [];
     var bits = [];
-    if (alStr_(r.fsm_action_note)) bits.push(alStr_(r.fsm_action_note));
-    if (alStr_(r.score)) bits.push('score ' + alStr_(r.score));
-    var words = alStr_(r.flags).split(',').map(function (f) { return AL_NI_WORDS[f.trim()] || ''; }).filter(String);
+    if (asked) bits.push('FSM follow up: ' + (alStr_(r.fsm_action_note) || 'requested'));
+    if (acts.indexOf('supplies') >= 0 || acts.indexOf('uniform_order') >= 0) {
+      if (alStr_(r.building_supplies)) bits.push('Building needs: ' + alNiLine_(r.building_supplies));
+      if (alStr_(r.vendor_supplies)) bits.push('Crew needs: ' + alNiLine_(r.vendor_supplies));
+    }
+    if (acts.indexOf('uniform') >= 0) bits.push('Crew out of uniform' + (alStr_(r.crew_uniform_note) ? ': ' + alStr_(r.crew_uniform_note).slice(0, 120) : ''));
+    if (acts.indexOf('crew_unverified') >= 0) bits.push('Background check needed: ' + alNiLine_(r.crew_unverified));
+    var words = alStr_(r.flags).split(',').map(function (f) { return AL_NI_WORDS[f.trim()] && f.trim() !== 'uniform' ? AL_NI_WORDS[f.trim()] : ''; }).filter(String);
     if (words.length) bits.push(words.join(', '));
-    if (!asked && alStr_(r.score_note)) bits.push(alStr_(r.score_note).slice(0, 160));
+    if (alStr_(r.score)) bits.push('score ' + alStr_(r.score));
     items.push({
       key: 'ni:' + id, type: 'night',
       fsm: alFsmKey_(r.fsm),

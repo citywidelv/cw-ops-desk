@@ -174,7 +174,8 @@ select,input[type=search],input[type=date]{font-size:16px;border:1px solid #9A9A
 <h1>Night recaps</h1>
 <div class="sub" id="intro">What the night managers filed. The ones that need you are first.</div>
 <details class="how"><summary>How this page counts</summary>
-<p>A recap needs a look when the score is under 8, a problem is still open, the client complained, a standard was not met, one of your questions came back No, the crew was out of uniform, or the night manager asked for you. Mark it handled once you have dealt with it.</p>
+<p>A recap needs a look only when the night manager needs something from the office. That means an FSM follow up, supplies or uniforms to order, a crew out of uniform, or a crew member with no background check. A complaint or a standard not met always comes with an FSM follow up. Mark it handled once you have dealt with it.</p>
+<p>A low score, a problem still open and a question that came back No still show as tags on the recap. They do not put it in Needs a look on their own.</p>
 <p>Each night manager is expected to file 5 in-building recaps a night, every weekday that is not a holiday. Phone-only and photos-from-crew recaps are shown but do not count toward the 5. Routed means buildings an FSM sent on the Route Out. Tap a name to see routed stops with no recap.</p>
 </details>
 <div class="filters">
@@ -229,7 +230,8 @@ var JF_SLUG = { lv:"ni_lv", nnv:"ni_nnv" }, JF_DAYS = 35, JF_IN = 0;
 var STOPS = [], STOP_STATE = "", TALLY_R = "week", TALLY_OPEN = "", VIEW = "insp", PICK = { from:"", to:"" };
 var LOADED = { from:"", to:"" }, HUB_TRUNC = false, HUB_NOTE = "";
 var JQ = { score:"Rate the Quality of the Clean based on what you see tonight", fsmAsk:"Any actions needed by the FSM tomorrow morning?", fsmNote:"FSM Follow-up needed", resolved:"Were all issues resolved before you left", why:"Why wasn't it resolved prior to you leaving, what is the plan for resolution?", how:"How was the issue Resolved", uniform:"Is the crew all in uniform?", supplies:"Do we need to order supplies for the account or for the vendor?", times:"Arrival and Departure Times", vendor:"Vendor", fsmEmail:"FSM Email", date:"Date", sub:"Submission Date" };
-var FLAG = { fsm_ask_missed:["Your question came back No","hot"], standards_failed:["Standard not met","hot"], low_score:["Low score","hot"], complaint:["Complaint","hot"], unresolved:["Unresolved","hot"], fsm_action:["FSM action","hot"], crew_unverified:["Crew not background checked","mid"], uniform:["Uniform","hot"], supplies:["Supplies",""], unmatched_vendor:["Company not in directory",""], unmatched_account:["Building not in directory",""] };
+/* Dec 3 2026 (Robert Krause, approved by TJ): hot = an action item, something the night manager needs from the office. The rest are tags. */
+var FLAG = { fsm_action:["FSM follow up","hot"], complaint:["Complaint","hot"], standards_failed:["Standard not met","hot"], supplies:["Supplies needed","hot"], uniform_order:["Uniforms needed","hot"], uniform:["Crew out of uniform","hot"], crew_unverified:["Background check needed","hot"], fsm_ask_missed:["Your question came back No","mid"], low_score:["Low score","mid"], unresolved:["Still open","mid"], envirox_low:["EnvirOx low",""], unmatched_vendor:["Company not in directory",""], unmatched_account:["Building not in directory",""] };
 function $(id){ return document.getElementById(id); }
 function esc(s){ var d=document.createElement("div"); d.textContent=String(s==null?"":s); return d.innerHTML; }
 function post(body){ body.passcode = PASS; return fetch(WEBHOOK, { method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify(body) }).then(function(r){ return r.json(); }); }
@@ -367,7 +369,7 @@ function fromJf(j, mkt){
   if (/^no/i.test(o.issues_resolved)) fl.push("unresolved");
   if (o.fsm_action_needed === "Yes") fl.push("fsm_action");
   if (/^no/i.test(g(JQ.uniform))) fl.push("uniform");
-  if (/^yes/i.test(g(JQ.supplies))) fl.push("supplies");
+  if (/^yes/i.test(g(JQ.supplies))){ fl.push("supplies"); o.supplies_needed = "Yes"; }
   o.flags = fl.join(",");
   return o;
 }
@@ -561,9 +563,38 @@ function fillSel(id, key, src){
   names.sort();
   sel.innerHTML = '<option value="">' + (id==="nm" ? "All night managers" : "All FSMs") + '</option>' + names.map(function(n){ return '<option value="' + esc(n) + '"' + (n===cur?' selected':'') + '>' + esc(n) + '</option>'; }).join("");
 }
-// What counts as "needs a look". One rule, shared with the morning email. A crew name with
-// no background check goes to the ops admin, so it shows as a tag but does not count here.
-var ATTN = /low_score|complaint|unresolved|fsm_action|standards_failed|fsm_ask_missed|uniform/;
+// What counts as "needs a look". One rule, shared with the morning email and the hub alerts
+// (niAttn_ / niActions_ in NightInspection.gs). Dec 3 2026 (Robert Krause, approved by TJ):
+// action items only. The night manager asked for the FSM (required on the form when a
+// complaint or a standard not met is marked), listed supplies or uniforms, saw a crew out of
+// uniform, or met a crew member with no background check. A low score, a problem still open
+// and a question that came back No are tags, not alerts. Supplies and background checks
+// count from the recaps filed after ACTION_FROM, so the change did not flag two weeks of old ones.
+var ACTION_FROM = "2026-12-03 12:00", ACTION_FROM_MS = Date.parse("2026-12-03T12:00:00-08:00");
+function flagList(r){ return String(r.flags||"").split(",").map(function(x){ return x.trim(); }).filter(String); }
+function fresh(r){ return r._src === "jotform" ? (!r._ts || r._ts >= ACTION_FROM_MS) : String(r.submitted_at||"").slice(0, 16) >= ACTION_FROM; }
+// Action items on a recap, in reading order.
+function actionsOf(r){
+  var fl = flagList(r), has = function(k){ return fl.indexOf(k) >= 0; }, a = [], fr = fresh(r);
+  if (has("fsm_action") || r.fsm_action_needed === "Yes") a.push("fsm_action");
+  if (has("complaint")) a.push("complaint");
+  if (has("standards_failed")) a.push("standards_failed");
+  if (fr && r.supplies_needed === "Yes") a.push("supplies");
+  if (fr && r.uniforms_needed === "Yes") a.push("uniform_order");
+  if (has("uniform")) a.push("uniform");
+  if (fr && has("crew_unverified")) a.push("crew_unverified");
+  return a;
+}
+// Every tag to show: the action items first, then the rest. Recaps filed before Dec 3 2026 put
+// listed supplies, uniforms to order and the closet answer "EnvirOx is low" all under supplies.
+function tagsOf(r){
+  var acts = actionsOf(r), rest = [];
+  flagList(r).forEach(function(f){
+    var list = f !== "supplies" ? [f] : [r.supplies_needed === "Yes" ? "supplies" : "", r.uniforms_needed === "Yes" ? "uniform_order" : "", r.envirox_low === "Yes" ? "envirox_low" : ""];
+    list.forEach(function(k){ if (k && acts.indexOf(k) < 0 && rest.indexOf(k) < 0) rest.push(k); });
+  });
+  return { acts: acts, rest: rest };
+}
 // Handled marks, by recap id: { by, at, note }. Loaded with the list, saved through ni_ack.
 var ACK = {}, OPEN = {}, ACKING = "";
 var IC = {
@@ -571,7 +602,7 @@ var IC = {
   check: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'
 };
 function ackName(){ var n = ""; try { n = localStorage.getItem("niAckBy") || ""; } catch (e) {} return n || (ME_KEY ? ME_KEY.charAt(0).toUpperCase() + ME_KEY.slice(1) : ""); }
-function isAttn(r){ return ATTN.test(r.flags||""); }
+function isAttn(r){ return actionsOf(r).length > 0; }
 function needsLook(r){ return isAttn(r) && !ACK[r.inspection_id]; }
 function hm(s){ var m = String(s||"").match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*$/); return m ? (+m[1]) * 60 + (+m[2]) : null; }
 // Over 10 hours means one of the two times was typed wrong, so it is left out of the minutes and the averages.
@@ -611,7 +642,9 @@ function render(){
     var rd = r._night || String(r.report_date||'').slice(0,10);
     if (rd !== day){ day = rd; html += '<h2 class="day">' + esc(niceDay(day)) + '</h2>'; }
     var id = r.inspection_id, sc = r.score !== "" && r.score != null ? Number(r.score) : null, ack = ACK[id], mi = minsIn(r);
-    var flags = (r.flags||"").split(",").filter(String).map(function(f){ var d = FLAG[f] || [f,""]; return '<span class="flag ' + (ack && d[1] === "hot" ? "mid" : d[1]) + '">' + esc(d[0]) + '</span>'; }).join("");
+    var tg = tagsOf(r);
+    var flags = tg.acts.map(function(f){ var d = FLAG[f] || [f,"hot"]; return '<span class="flag ' + (ack ? "mid" : "hot") + '">' + esc(d[0]) + '</span>'; }).join("") +
+      tg.rest.map(function(f){ var d = FLAG[f] || [f,""]; return '<span class="flag ' + (d[1] === "hot" ? "" : d[1]) + '">' + esc(d[0]) + '</span>'; }).join("");
     if (ack) flags = '<span class="flag ack">' + IC.check + 'Handled by ' + esc(ack.by) + '</span>' + flags;
     var photos = (r.photo_links||"").split("\n").filter(String);
     html += '<article class="card' + (needsLook(r) ? ' attn' : '') + (OPEN[id] ? ' open' : '') + '" data-id="' + esc(id) + '">'
