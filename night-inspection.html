@@ -76,6 +76,27 @@ textarea.big{min-height:200px}
 .tick.on{border-color:var(--ink);background:var(--tint)}
 .tick .bctag{font-size:12px;color:var(--grey);margin-left:8px;white-space:nowrap}
 .crewhead{font-size:13px;color:var(--grey);margin:12px 0 8px}
+/* Dec 4 2026: the names on file are one panel, first. Typing a name comes second. */
+#uniW,#crewNamesW{margin-top:20px}
+.onfile{border:1px solid var(--ink);border-radius:var(--r-ctl);overflow:hidden;margin:12px 0}
+.onfile .oh{background:var(--ink);color:#fff;padding:12px;font-size:15px;font-weight:700;line-height:1.35}
+.onfile .oh small{display:block;font-size:13px;font-weight:400;margin-top:2px}
+.onfile .ob{background:var(--tint);padding:4px 8px 0}
+.onfile .crewhead{color:var(--ink);font-weight:700;margin:8px 4px}
+.onfile .tick.on{background:#fff;border-width:2px;padding:11px;font-weight:700}
+.onfile .linkbtn{margin:-4px 0 4px}
+.addbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:1px solid var(--ink);border-radius:var(--r-ctl);background:#fff;color:var(--ink);font-size:15px;font-weight:700;padding:0 12px}
+.addbtn:hover{background:var(--tint)}
+.person{border:1px solid #9A9A9A;border-radius:var(--r-ctl);background:#fff;padding:12px;margin-bottom:8px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pl{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.person input:disabled{background:var(--tint);color:var(--grey)}
+.person .tick{margin:8px 0 0;border:0;padding:4px 0;min-height:44px;align-items:center;font-size:13px;background:none}
+.person .tick.on{background:none}
+.person .linkbtn{padding:4px 0 0;min-height:44px}
+.maybe{border:1px solid var(--ink);border-radius:var(--r-ctl);background:var(--tint);padding:12px;margin-top:8px}
+.maybe .mq{font-size:15px;font-weight:700;margin-bottom:8px}
+.maybe .chip.main{background:var(--ink);border-color:var(--ink);color:#fff}
 .who{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .who .name{font-size:17px;font-weight:700}
 .linkbtn{background:none;border:0;color:var(--ink);font-weight:700;font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:12px 4px;min-height:44px}
@@ -269,7 +290,7 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;padding:12px 0;min
 <div id="acctPicked" class="picked hidden"><b id="acctName"></b><button class="linkbtn" id="acctChange">Change</button></div>
 <div id="acctPick" class="picker"><input type="search" id="acctQ" placeholder="Type part of the building name" autocomplete="off" enterkeyhint="search"><div id="acctList" class="list hidden"></div></div>
 <div class="hint" id="acctHint"></div>
-<label class="f">Cleaning company</label>
+<label class="f">Cleaning company <span class="req">*</span></label>
 <div id="vendPicked" class="picked hidden"><b id="vendName"></b><button class="linkbtn" id="vendChange">Change</button></div>
 <div id="vendPick" class="picker"><input type="search" id="vendQ" placeholder="Type part of the company or owner name" autocomplete="off" enterkeyhint="search"><div id="vendList" class="list hidden"></div></div>
 <div class="hint" id="vendHint"></div>
@@ -398,12 +419,21 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;padding:12px 0;min
 <label class="f">Were they in the right uniform?</label>
 <div class="chips" id="crewUni"><button class="chip" data-v="Yes" type="button">Yes, all of them</button><button class="chip" data-v="Some of them" type="button">Some of them</button><button class="chip" data-v="No" type="button">No</button></div>
 <div id="uniNoteW" class="hidden"><label class="f">Who, and what was wrong?</label><input type="text" id="crew_uniform_note" placeholder="Example: Luis, no City Wide shirt"></div>
-<div id="crewNamesW" class="hidden"><label class="f" id="crewTitle">Who was on the crew? Ask their names.</label>
-<div class="sub" id="crewSub">First and last name. We match them to the roster and the background checks on file.</div>
+<div id="crewNamesW" class="hidden"><label class="f" id="crewTitle">Who was on the crew tonight?</label>
+<div class="sub" id="crewSub"></div>
 <div id="crewKnown"></div>
-<label class="f" id="crewNewL" class="hidden">Anyone new? Add their name.</label>
+<button class="addbtn hidden" id="crewOpen" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Someone is not on this list</button>
+<div id="crewNewW" class="hidden">
+<div class="crewhead" id="crewNewL">One person per line.</div>
 <div id="crewNames"></div>
-<button class="linkbtn" id="crewAdd" type="button">+ Add another name</button></div>
+<button class="linkbtn" id="crewAdd" type="button">Add another person</button>
+</div>
+<div><button class="linkbtn" id="crewNoBtn" type="button">I could not get a name</button></div>
+<div id="crewNoW" class="req-panel hidden"><label class="f">How many people did you see without getting a name?</label>
+<div class="chips" id="crewNoN"><button class="chip" data-v="1" type="button">1</button><button class="chip" data-v="2" type="button">2</button><button class="chip" data-v="3" type="button">3</button><button class="chip" data-v="4 or more" type="button">4 or more</button></div>
+<div class="hint">This goes in your summary. Ask for names on your next visit.</div>
+<button class="linkbtn" id="crewNoBack" type="button">Take this back</button></div>
+</div>
 </div>
 </div>
 <div class="card" id="compCard">
@@ -575,7 +605,7 @@ function fresh(){
     newstart_night:"", initial_clean_paid:"", checklist_items:[], wo_what:"", wo_done:"", call_who:"", call_about:"", call_next:"",
     hotspots_shown:"", hotspots_checked:[], dispensers_ok:false, trash_ok:false, restrooms_ok:false, standards:{}, std_fix:{}, prior_complaints:"",
     route_stop_id:"", route_from:"", route_inst:"", route_items:[], ask:{}, ask_note:{},
-    crew_seen:"", crew_uniform:"", crew_uniform_note:"", crew_names:[], crew_known:[],
+    crew_seen:"", crew_uniform:"", crew_uniform_note:"", crew_names:[], crew_known:[], crew_new:[], crew_noname:"", crew_open:false,
     score:"", score_note:"",
     closet_checked:"", closet_organized:"", sds_present:"", chemicals_labelled:"", chemicals_on_hand:"", equipment_ok:"", envirox_low:"", closet_notes:"",
     complaint_what:"", complaint_areas:"", complaint_channel:"", complaint_verified:"", complaint_root_cause:"", complaint_agreed_fix:"", complaint_resolved:"", complaint_blocker:"", crm_closed:"",
@@ -1123,6 +1153,8 @@ function validate(n){
   }
   if (n===2){
     if (!S.reason) return bad(S.order ? "An order is not a recap. Pick a reason to file one." : "Pick why you were there.", "reasons");
+    // Dec 4 2026: a visit inside the building needs the cleaning company. Without it the crew step has no list to tick from.
+    if (inBuilding() && !S.vendor_name){ S.screen = 1; save(); paintProg(); return bad("Pick the cleaning company for this building. Not in the list? Tap Can't find it.", "vendQ"); }
     if (showsTimes() && !S.arrival) return bad("Enter the time you walked in, or tap Now.", "arrival");
     if (inBuilding() && !S.timing) return bad("Say when you got there.", "timing");
     if (R()==="New building" && !S.newstart_night) return bad("Which night is it?", "nsNight");
@@ -1142,7 +1174,7 @@ function validate(n){
     }
     if (inBuilding() && !S.crew_seen) return bad("Did you see the crew tonight?", "crewSeen");
     if (S.crew_seen==="Yes" && !S.crew_uniform) return bad("Were they in the right uniform?", "crewUni");
-    if (S.crew_seen==="Yes" && !S.crew_known.length && !S.crew_names.some(function(x){ return x.trim(); })) return bad("Tick or add at least one crew member's name. Ask them.", "crewNamesW");
+    if (S.crew_seen==="Yes"){ var ce = crewCheck(); if (ce) return bad(ce.msg, ce.el); }
     if (complaintOn() && !S.complaint_what.trim()) return bad("What did the client say?", "complaint_what");
     if (complaintOn() && !S.complaint_resolved) return bad("Is the complaint fixed?", "compRes");
     if (showsScore() && S.score==="") return bad("Score the clean, 1 to 10.", "scoreBtns");
@@ -1202,7 +1234,7 @@ function renderReview(){
   if (showsHotspots()) add("Hot spots checked", S.hotspots_checked.length + " of " + HS.length, 3);
   if (inBuilding()){ var items = stdItems(); var fails = stdFailed(); add("Standards", (items.length - fails.length) + " of " + items.length + " met" + (fails.length ? "\nNot met: " + fails.map(function(it){ return it.q + " (" + (S.std_fix[it.k]||"") + ")"; }).join("\n") : ""), 3); }
   var aks = askItems(); if (aks.length || S.route_inst) add("What the FSM asked", (S.route_inst ? S.route_inst + "\n" : "") + aks.map(function(it){ return it.q + ": " + (S.ask[it.k]||"") + (S.ask_note[it.k] ? " - " + S.ask_note[it.k] : ""); }).join("\n"), 3);
-  if (inBuilding()) add("Crew", S.crew_seen==="Yes" ? "Saw them. Uniform: " + S.crew_uniform + (S.crew_uniform_note?" ("+S.crew_uniform_note+")":"") + "\nNames: " + S.crew_known.concat(S.crew_names.filter(function(n){return n.trim();})).join(", ") : "Did not see the crew", 3);
+  if (inBuilding()) add("Crew", S.crew_seen==="Yes" ? "Saw them. Uniform: " + S.crew_uniform + (S.crew_uniform_note?" ("+S.crew_uniform_note+")":"") + "\nNames: " + (S.crew_known.concat(S.crew_names.filter(function(n){return n.trim();})).join(", ") || "none") + (S.crew_noname ? "\nCould not get a name for: " + S.crew_noname : "") : "Did not see the crew", 3);
   if (inBuilding()) add("Closet", S.closet_checked==="Yes" ? [["closet_organized","organized","not organized"],["sds_present","SDS there","no SDS"],["chemicals_labelled","bottles labelled","bottles not labelled"],["chemicals_on_hand","chemicals on hand","chemicals missing"],["equipment_ok","equipment ok","equipment not ok"],["envirox_low","EnvirOx low","EnvirOx ok"]].map(function(x){ var v=S[x[0]]; return v==="Yes"||v===true ? x[1] : (v==="No" ? x[2] : ""); }).filter(String).join(", ") + (S.closet_notes?"\n"+S.closet_notes:"") : "Not checked", 3);
   if (complaintOn()) add("Complaint", [S.complaint_what, "Resolved: " + S.complaint_resolved, S.complaint_blocker].filter(String).join("\n"), 3);
   if (showsPhotos()){ var pr = photoRules(), psh = photosShort(); add("Photos", photoCount("") + " attached" + photoBreakdown() + (psh ? "\nMissing " + psh + ". Needs at least " + pr.text + "." : ""), 4); }
@@ -1245,7 +1277,8 @@ function payload(){
   b.uniforms_needed = vl.some(function(x){ return /polo|uniform|shirt/i.test(x); }) ? "Yes" : (R()==="Phone only" ? "" : "No");
   b.supplies_note = [bl.length?"Building: "+bl.join(", "):"", vl.length?"Crew: "+vl.join(", "):""].filter(String).join(" | ");
   b.crew_names = S.crew_seen==="Yes" ? S.crew_known.concat(S.crew_names.map(function(n){ return n.trim(); }).filter(String)).join("\n") : "";
-  delete b.crew_known;
+  if (S.crew_seen==="Yes" && S.crew_noname && !/without getting a name/i.test(b.summary||"")) b.summary = String(b.summary||"").trim() + "\n\nCrew on site without getting a name: " + S.crew_noname + ".";
+  delete b.crew_known; delete b.crew_new; delete b.crew_noname; delete b.crew_open;
   ["bsup","bsup_other","vsup","vsup_other","fsm_confirmed","fsm_forced","summary_auto"].forEach(function(k){ delete b[k]; });
   if (S.fsm_action_needed==="Yes" && !S.fsm_confirmed){ b.fsm_action_needed = "No"; b.fsm_action_note = ""; }
   if (fsmRequired()) b.fsm_action_needed = "Yes";
@@ -1505,12 +1538,22 @@ function askAnswers(){
 }
 
 /* ---------- crew names ---------- */
-// Two lists feed the tick boxes once the building and the cleaning company are
-// picked: names seen at this building before (CTX.roster, by account) and names
-// the cleaning company itself has turned in to us (CTX.vendor_roster: background
-// checks on file, the cleaner roster, prior recaps with that company). Anyone
-// not on either list is typed under "Anyone new?".
-var CREW_ALL = false;
+// Dec 4 2026. The list comes first and typing comes second.
+// Why: over 30 days two of every three crew names on a recap were typed, as a
+// first name only, two or four people in one box, or a sentence. The tick list
+// and the empty box sat on the screen together and the box won.
+//  1. One panel, "On file with us", holds every name the phone can offer: names
+//     seen at this building before (CTX.roster), names the cleaning company has
+//     on its profile (CTX.vendor_roster: background checks on file, contacts,
+//     the reviewed cleaner roster) and the owner from the vendor directory.
+//  2. Typing sits behind "Someone is not on this list". One person per line,
+//     first name and last name in their own boxes. A typed name that looks like
+//     a name on the list asks "Is this ...?" before it is accepted.
+//  3. "I could not get a name" is its own answer, so nobody writes a sentence
+//     in a name box. It lands in the summary.
+// S.crew_new holds the typed people [{f, l, nl, no, ask}]. S.crew_names stays
+// the plain list of strings the review, the summary and the submit already read.
+var CREW_ALL = false, HIST_LATE = false, HIST_T = null;
 function siteRoster(){
   if (!CTX || !CTX.roster) return [];
   return CTX.roster[S.account_id] || CTX.roster[String(S.account_name||"").toLowerCase()] || [];
@@ -1520,48 +1563,200 @@ function vendorRoster(){
   var vr = CTX.vendor_roster;
   return (S.vendor_id && vr[S.vendor_id]) || vr[String(S.vendor_name||"").toLowerCase()] || [];
 }
-function paintCrewNames(){
+function crewNorm(s){
+  s = String(s||"");
+  if (s.normalize) s = s.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  return s.toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+}
+function crewToks(s){ return crewNorm(s).split(" ").filter(String); }
+function crewSame(a, b){
+  var ta = crewToks(a), tb = crewToks(b);
+  if (!ta.length || !tb.length) return false;
+  if (ta.join(" ") === tb.join(" ")) return true;
+  var hits = ta.filter(function(t){ return tb.indexOf(t) >= 0; }).length;
+  return hits >= Math.min(2, ta.length) && hits >= 1;
+}
+function crewLev(a, b){
+  var m = a.length, n = b.length, d = [], i, j;
+  for (i = 0; i <= m; i++) d[i] = [i];
+  for (j = 1; j <= n; j++) d[0][j] = j;
+  for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a.charAt(i-1) === b.charAt(j-1) ? 0 : 1));
+  return d[m][n];
+}
+// Everything the phone can offer as a tick box.
+function crewLists(){
   var site = siteRoster().slice();
   var low = site.map(function(n){ return n.toLowerCase(); });
-  var vend = vendorRoster().filter(function(x){ return low.indexOf(x.n.toLowerCase())<0; });
+  var vend = vendorRoster().filter(function(x){ return low.indexOf(x.n.toLowerCase()) < 0; });
+  // The owner is on site often and was never on the list, so the night manager typed a first name.
+  var own = String(S.vendor_owner||"").replace(/\s+/g, " ").trim();
+  if (own.length > 1 && !site.concat(vend.map(function(x){ return x.n; })).some(function(n){ return crewSame(own, n); })) vend = [{ n: own, bc: "", role: "Owner" }].concat(vend);
   var vlow = vend.map(function(x){ return x.n.toLowerCase(); });
-  // a name ticked earlier that is on neither list now (vendor changed, roster changed) stays visible so it is not lost
-  var extra = S.crew_known.filter(function(n){ var l=n.toLowerCase(); return low.indexOf(l)<0 && vlow.indexOf(l)<0; });
-  var vname = S.vendor_name || "the cleaning company";
-  var tick = function(n, tag){ var on = S.crew_known.indexOf(n)>=0; return '<label class="tick'+(on?' on':'')+'"><input type="checkbox" data-kn="'+esc(n)+'"'+(on?' checked':'')+'><span>'+esc(n)+(tag?'<small class="bctag">'+esc(tag)+'</small>':'')+'</span></label>'; };
-  var html = "";
-  if (site.length || extra.length){
-    html += '<div class="crewhead">Cleaners we have at this building. Tick who you saw.</div>' + site.concat(extra).map(function(n){ return tick(n, ""); }).join("");
-  }
-  if (vend.length){
-    var all = CREW_ALL || vend.length <= 12;
-    var shown = all ? vend : vend.slice(0, 12);
-    html += '<div class="crewhead">' + (site.length ? 'Other names ' : 'Names ') + esc(vname) + ' has on file with us. Tick who you saw.</div>'
-      + shown.map(function(x){ return tick(x.n, x.bc==="Pending" ? "check pending" : (x.role||"").toLowerCase()); }).join("")
-      + (all ? "" : '<button class="linkbtn" type="button" id="crewMore">Show all ' + vend.length + ' names</button>');
-  }
-  if (html){
-    $("crewTitle").textContent = "Who was on the crew tonight?";
-    $("crewSub").textContent = "Tick the names below. Not on the list? Add them at the bottom. Ask for first and last name.";
-    $("crewKnown").innerHTML = html;
-    Array.prototype.forEach.call($("crewKnown").querySelectorAll("input"), function(c){ c.addEventListener("change", function(){ var n=c.getAttribute("data-kn"); S.crew_known = S.crew_known.filter(function(x){ return x!==n; }); if (c.checked) S.crew_known.push(n); c.closest(".tick").classList.toggle("on", c.checked); save(); }); });
-    var more = $("crewMore"); if (more) more.addEventListener("click", function(){ CREW_ALL = true; paintCrewNames(); });
-    $("crewNewL").textContent = "Anyone new? Add their name."; show("crewNewL", true);
-    if (!S.crew_names.length) S.crew_names = [""];
-  } else if (CTX && !CTX._hist && S.vendor_name){
-    $("crewTitle").textContent = "Who was on the crew tonight?";
-    $("crewSub").textContent = "Loading the names " + S.vendor_name + " has on file...";
-  } else {
-    $("crewTitle").textContent = "Who was on the crew? Ask their names.";
-    $("crewSub").textContent = (S.vendor_name ? "No names on file yet for " + S.vendor_name + ". " : "First inspection here. ") + "Add every name you can get. First and last name.";
-    $("crewKnown").innerHTML = ""; show("crewNewL", false);
-    if (!S.crew_names.length) S.crew_names = [""];
-  }
-  $("crewNames").innerHTML = S.crew_names.map(function(n, i){ return '<div class="namerow"><input type="text" data-cn="'+i+'" placeholder="First and last name" value="'+esc(n)+'" autocomplete="off">'+(S.crew_names.length>1?'<button type="button" data-cx="'+i+'" aria-label="Remove this name"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>':'')+'</div>'; }).join("");
-  Array.prototype.forEach.call($("crewNames").querySelectorAll("input"), function(inp){ inp.addEventListener("input", function(){ S.crew_names[Number(inp.getAttribute("data-cn"))] = inp.value; save(); }); });
-  Array.prototype.forEach.call($("crewNames").querySelectorAll("[data-cx]"), function(b){ b.addEventListener("click", function(){ S.crew_names.splice(Number(b.getAttribute("data-cx")), 1); paintCrewNames(); save(); }); });
+  // a name ticked earlier that is on neither list now (company changed, roster changed) stays visible so it is not lost
+  var extra = S.crew_known.filter(function(n){ var l = n.toLowerCase(); return low.indexOf(l) < 0 && vlow.indexOf(l) < 0; });
+  return { site: site, vend: vend, extra: extra };
 }
-$("crewAdd").addEventListener("click", function(){ S.crew_names.push(""); paintCrewNames(); save(); var inps=$("crewNames").querySelectorAll("input"); inps[inps.length-1].focus(); });
+// Two single words that are probably the same name: equal, one letter off, or a short form ("Kris" / "Kristopher").
+function crewNear(t, c){
+  if (t === c) return true;
+  if (t.length < 3 || c.length < 3) return false;
+  if (t.length >= 4 && c.length >= 4 && crewLev(t, c) <= (Math.min(t.length, c.length) >= 7 ? 2 : 1)) return true;
+  // long names scrambled in the middle ("Steaphine" / "Stephanie")
+  if (t.length >= 7 && c.length >= 7 && t.slice(0, 3) === c.slice(0, 3) && Math.abs(t.length - c.length) <= 1 && crewLev(t, c) <= 4) return true;
+  return c.indexOf(t) === 0 || t.indexOf(c) === 0;
+}
+function crewTyped(p){ return (String(p.f||"").trim() + " " + (p.nl ? "" : String(p.l||"").trim())).replace(/\s+/g, " ").trim(); }
+// Names on the list a typed name could be: the same words, a near spelling, or a short form.
+function crewClose(typed, skip){
+  var tk = crewToks(typed);
+  if (!tk.length) return [];
+  var L = crewLists(), all = L.site.concat(L.extra, L.vend.map(function(x){ return x.n; }));
+  var near = crewNear;
+  return all.map(function(n){
+    if ((skip||[]).indexOf(n) >= 0) return null;
+    var nt = crewToks(n);
+    if (!nt.length) return null;
+    var score = crewSame(typed, n) ? 3 : (near(tk[0], nt[0]) ? 2 : (tk.some(function(t){ return nt.some(function(c){ return near(t, c); }); }) ? 1 : 0));
+    return score ? { n: n, s: score } : null;
+  }).filter(Boolean).sort(function(x, y){ return y.s - x.s; }).slice(0, 4).map(function(x){ return x.n; });
+}
+// What is wrong with one typed line, in words the night manager can act on. "" when it is fine.
+function crewRowErr(p){
+  var f = String(p.f||"").replace(/\s+/g, " ").trim(), l = p.nl ? "" : String(p.l||"").replace(/\s+/g, " ").trim();
+  if (!f && !l) return "";
+  var both = (f + " " + l).trim();
+  if (/\d/.test(both) || both.length > 60 || /^(no|na|n a|none|yes|idk|unknown|x+|\?+)$/i.test(both) || /(not sure|unsure|unknown|did not|didn.?t|don.?t know|no name|n\/a|\bfemale\b|\bmale\b|\bworker|\bcleaner|\bcrew\b|\bname)/i.test(both)) return "That is not a name. If you could not get a name, take this line out and tap I could not get a name.";
+  if (/[,&\/+;]/.test(both) || /\s(and|y|e)\s/i.test(" " + both + " ") || f.split(" ").length > 2 || l.split(" ").length > 3) return "One person per line. Tap Add another person for the next name.";
+  if (!f) return "Add the first name.";
+  if (!/^[A-Za-zÀ-ɏ' .\-]+$/.test(both)) return "Use letters only in a name.";
+  if (!l && !p.nl) return "Add the last name. If they would not give it, tick the box under the name.";
+  return "";
+}
+function crewMigrate(){
+  // a draft saved before Dec 4 2026 carries only the plain strings
+  if (!Array.isArray(S.crew_new)){
+    S.crew_new = (S.crew_names||[]).map(function(n){ return String(n||"").replace(/\s+/g, " ").trim(); }).filter(String)
+      .map(function(n){ var p = n.split(" "); return { f: p.shift(), l: p.join(" "), nl: false, no: [] }; });
+  }
+  if (typeof S.crew_noname !== "string") S.crew_noname = "";
+}
+function crewSync(){ S.crew_names = S.crew_new.map(crewTyped).filter(String); }
+function crewHasTyped(){ return S.crew_new.some(function(p){ return String(p.f||"").trim() || String(p.l||"").trim(); }); }
+
+function paintCrewNames(){
+  crewMigrate();
+  var L = crewLists(), count = L.site.length + L.extra.length + L.vend.length;
+  var vname = S.vendor_name || "the cleaning company";
+  // The names for this company arrive a moment after the building list. Until they do, there is
+  // nothing to type into, so a slow load cannot turn into a typed name. After 8 seconds, let them type.
+  var loading = !!(CTX && !CTX._hist && S.vendor_name && !HIST_LATE);
+  if (loading && !HIST_T) HIST_T = setTimeout(function(){ HIST_LATE = true; paintCrewNames(); }, 8000);
+  var tick = function(n, tag){ var on = S.crew_known.indexOf(n) >= 0; return '<label class="tick'+(on?' on':'')+'"><input type="checkbox" data-kn="'+esc(n)+'"'+(on?' checked':'')+'><span>'+esc(n)+(tag?'<small class="bctag">'+esc(tag)+'</small>':'')+'</span></label>'; };
+  var html = "";
+  if (count){
+    html += '<div class="onfile"><div class="oh">On file with us. Tick everyone you saw.<small>' + count + (count===1 ? " name" : " names") + " for " + esc(vname) + '</small></div><div class="ob">';
+    if (L.site.length || L.extra.length) html += '<div class="crewhead">Seen at this building before</div>' + L.site.concat(L.extra).map(function(n){ return tick(n, ""); }).join("");
+    if (L.vend.length){
+      var all = CREW_ALL || L.vend.length <= 20, shown = all ? L.vend : L.vend.slice(0, 20);
+      html += '<div class="crewhead">' + ((L.site.length || L.extra.length) ? "Others on file for " : "On file for ") + esc(vname) + '</div>'
+        + shown.map(function(x){ return tick(x.n, x.bc==="Pending" ? "check pending" : (x.role||"").toLowerCase()); }).join("")
+        + (all ? "" : '<button class="linkbtn" type="button" id="crewMore">Show all ' + L.vend.length + ' names</button>');
+    }
+    html += '</div></div>';
+  }
+  $("crewKnown").innerHTML = html;
+  Array.prototype.forEach.call($("crewKnown").querySelectorAll("input"), function(c){ c.addEventListener("change", function(){ var n = c.getAttribute("data-kn"); S.crew_known = S.crew_known.filter(function(x){ return x!==n; }); if (c.checked) S.crew_known.push(n); c.closest(".tick").classList.toggle("on", c.checked); save(); }); });
+  var more = $("crewMore"); if (more) more.addEventListener("click", function(){ CREW_ALL = true; paintCrewNames(); });
+
+  var open = !loading && (!count || S.crew_open || crewHasTyped());
+  $("crewSub").textContent = loading ? "Getting the names " + vname + " has on file..."
+    : count ? "Tick the names below. Only add a person if they are not on the list."
+    : S.vendor_name ? "No names on file yet for " + vname.replace(/\.+$/, "") + ". Add each person you saw. Ask for first and last name."
+    : "Add each person you saw. Ask for first and last name.";
+  show("crewOpen", !loading && count > 0 && !open);
+  show("crewNewW", open);
+  $("crewNewL").textContent = count ? "Not on the list? Add them here. One person per line. Ask for first and last name." : "One person per line.";
+  if (open && !S.crew_new.length) S.crew_new = [{ f:"", l:"", nl:false, no:[] }];
+  $("crewNames").innerHTML = !open ? "" : S.crew_new.map(function(p, i){
+    return '<div class="person">'
+      + '<div class="pgrid"><div><label class="pl" for="cnf'+i+'">First name</label><input type="text" id="cnf'+i+'" data-cf="'+i+'" value="'+esc(p.f||"")+'" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next"></div>'
+      + '<div><label class="pl" for="cnl'+i+'">Last name</label><input type="text" id="cnl'+i+'" data-cl="'+i+'" value="'+esc(p.nl ? "" : (p.l||""))+'"'+(p.nl?' disabled':'')+' autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></div></div>'
+      + '<label class="tick'+(p.nl?' on':'')+'"><input type="checkbox" data-nl="'+i+'"'+(p.nl?' checked':'')+'><span>I asked. They did not give a last name.</span></label>'
+      + '<div class="maybe hidden" data-mb="'+i+'" role="status"></div>'
+      + '<div class="err" data-pe="'+i+'" role="alert"></div>'
+      + '<button class="linkbtn" type="button" data-cx="'+i+'">Remove this person</button>'
+      + '</div>';
+  }).join("");
+  var q = function(sel){ return $("crewNames").querySelectorAll(sel); };
+  Array.prototype.forEach.call(q("[data-cf]"), function(inp){ inp.addEventListener("input", function(){ var i = Number(inp.getAttribute("data-cf")); S.crew_new[i].f = inp.value; crewSync(); crewRowLive(i); save(); }); });
+  Array.prototype.forEach.call(q("[data-cl]"), function(inp){ inp.addEventListener("input", function(){ var i = Number(inp.getAttribute("data-cl")); S.crew_new[i].l = inp.value; crewSync(); crewRowLive(i); save(); }); });
+  Array.prototype.forEach.call(q("[data-nl]"), function(c){ c.addEventListener("change", function(){ var p = S.crew_new[Number(c.getAttribute("data-nl"))]; p.nl = c.checked; if (c.checked) p.l = ""; paintCrewNames(); save(); }); });
+  Array.prototype.forEach.call(q("[data-cx]"), function(b){ b.addEventListener("click", function(){ S.crew_new.splice(Number(b.getAttribute("data-cx")), 1); if (!crewHasTyped() && count){ S.crew_open = false; S.crew_new = []; } paintCrewNames(); save(); }); });
+  S.crew_new.forEach(function(p, i){ crewRowLive(i); });
+
+  show("crewNoBtn", !loading && !S.crew_noname);
+  show("crewNoW", !!S.crew_noname);
+  paintChips("crewNoN", "data-v", S.crew_noname);
+  crewSync();
+}
+// One typed line, while they type: clear its error and ask "Is this ...?" when it looks like a name on the list.
+function crewRowLive(i){
+  var p = S.crew_new[i]; if (!p) return;
+  var eb = $("crewNames").querySelector('[data-pe="'+i+'"]'); if (eb) eb.textContent = "";
+  var box = $("crewNames").querySelector('[data-mb="'+i+'"]'); if (!box) return;
+  var typed = crewTyped(p);
+  var c = crewNorm(typed).length >= 3 ? crewClose(typed, p.no) : [];
+  var key = c.join("|");
+  p.ask = c.length > 0;
+  if (box.getAttribute("data-key") === key) return; // same question as before: leave it alone while they type
+  box.setAttribute("data-key", key);
+  if (!c.length){ box.classList.add("hidden"); box.innerHTML = ""; return; }
+  box.innerHTML = '<div class="mq">' + (c.length===1 ? "Is this " + esc(c[0]) + "? That name is on the list." : "Is this one of these? They are on the list.") + '</div><div class="chips">'
+    + c.map(function(n){ return '<button type="button" class="chip main" data-my="'+esc(n)+'">Yes, ' + esc(n) + '</button>'; }).join("")
+    + '<button type="button" class="chip" data-mn="1">No, different person</button></div>';
+  box.classList.remove("hidden");
+  Array.prototype.forEach.call(box.querySelectorAll("[data-my]"), function(b){ b.addEventListener("click", function(){
+    var n = b.getAttribute("data-my");
+    if (S.crew_known.indexOf(n) < 0) S.crew_known.push(n);
+    // Two people typed on one line ("Arthur Maria"): tick the one they confirmed and keep the rest of the line for the next question.
+    var nt = crewToks(n), strip = function(v){ return String(v||"").split(/\s+/).filter(function(w){ var t = crewNorm(w); return t && !nt.some(function(c){ return crewNear(t, c); }); }).join(" "); };
+    p.f = strip(p.f); p.l = p.nl ? "" : strip(p.l);
+    if (!p.f && p.l){ p.f = p.l; p.l = ""; }
+    p.no = [];
+    if (!crewTyped(p)) S.crew_new.splice(i, 1);
+    if (!crewHasTyped()){ S.crew_open = false; S.crew_new = []; }
+    CREW_ALL = true; crewSync(); paintCrewNames(); save();
+  }); });
+  box.querySelector("[data-mn]").addEventListener("click", function(){ p.no = (p.no||[]).concat(c); box.setAttribute("data-key", "-"); crewRowLive(i); save(); });
+}
+// Called by Next. Returns { msg, el } for the first thing to fix, or null.
+function crewCheck(){
+  crewMigrate();
+  S.crew_new = S.crew_new.filter(function(p){ return String(p.f||"").trim() || String(p.l||"").trim(); });
+  crewSync(); paintCrewNames();
+  var hit = null;
+  S.crew_new.forEach(function(p, i){
+    if (hit) return;
+    var e = crewRowErr(p);
+    // a line that looks like someone on the list gets that question first; a missing last name can wait for the answer
+    if (p.ask && (!e || e.indexOf("Add the last name") === 0)) hit = { i: i, msg: "Is this the same person as a name on the list? Tap Yes or No.", ask: true };
+    else if (e) hit = { i: i, msg: e };
+  });
+  if (hit){
+    var eb = $("crewNames").querySelector('[data-pe="'+hit.i+'"]'); if (eb && !hit.ask) eb.textContent = hit.msg;
+    return { msg: hit.msg, el: $("crewNames").querySelector(hit.ask ? '[data-mb="'+hit.i+'"]' : '[data-cf="'+hit.i+'"]') };
+  }
+  if (!S.crew_known.length && !S.crew_names.length && !S.crew_noname){
+    var L = crewLists(), count = L.site.length + L.extra.length + L.vend.length;
+    return { msg: count ? "Tick who you saw. Not on the list? Tap Someone is not on this list." : "Add each person you saw. If you could not get a name, tap I could not get a name.", el: $("crewNamesW") };
+  }
+  return null;
+}
+$("crewOpen").addEventListener("click", function(){ S.crew_open = true; paintCrewNames(); save(); var f = $("crewNames").querySelector("[data-cf]"); if (f) f.focus(); });
+$("crewAdd").addEventListener("click", function(){ S.crew_new.push({ f:"", l:"", nl:false, no:[] }); paintCrewNames(); save(); var inps = $("crewNames").querySelectorAll("[data-cf]"); if (inps.length) inps[inps.length-1].focus(); });
+$("crewNoBtn").addEventListener("click", function(){ S.crew_noname = "1"; paintCrewNames(); save(); });
+$("crewNoBack").addEventListener("click", function(){ S.crew_noname = ""; paintCrewNames(); save(); });
+Array.prototype.forEach.call($("crewNoN").querySelectorAll(".chip"), function(b){ b.addEventListener("click", function(){ S.crew_noname = b.getAttribute("data-v"); paintChips("crewNoN", "data-v", S.crew_noname); save(); }); });
 $("aiBtn").addEventListener("click", function(){
   var lines = ["Write my night manager recap for tonight from these notes.", "Reason: " + S.reason + (S.timing ? " (" + S.timing + ")" : "")];
   if (showsHotspots() && HS.length) lines.push("Hot spots here: " + HS.join(", ") + ". I ticked: " + (S.hotspots_checked.length ? S.hotspots_checked.join(", ") : "none"));
@@ -1571,6 +1766,7 @@ $("aiBtn").addEventListener("click", function(){
   if (S.route_inst) lines.push("FSM instructions: " + S.route_inst);
   if (inBuilding()){ var f = stdFailed(); lines.push(f.length ? "Did not meet standard: " + f.map(function(it){ return it.q + ". What I did: " + (S.std_fix[it.k]||""); }).join(" | ") : "All standards checked met."); }
   if (S.crew_seen==="Yes") lines.push("Crew on site: " + S.crew_known.concat(S.crew_names.filter(function(n){return n.trim();})).join(", ") + ". Uniform: " + S.crew_uniform + (S.crew_uniform_note ? " (" + S.crew_uniform_note + ")" : ""));
+  if (S.crew_seen==="Yes" && S.crew_noname) lines.push("Crew on site without getting a name: " + S.crew_noname + ".");
   if (S.crew_seen==="No") lines.push("Crew was not on site when I was there.");
   if (complaintOn()) lines.push("Client complaint: " + S.complaint_what + ". Resolved: " + S.complaint_resolved + (S.complaint_blocker ? ". " + S.complaint_blocker : ""));
   if (S.issues_resolved) lines.push("Everything fixed before I left: " + S.issues_resolved + (S.issue_remaining ? ". Left: " + S.issue_remaining : "") + (S.issue_resolution ? ". " + S.issue_resolution : ""));
@@ -1604,6 +1800,7 @@ function draftSummary(){
   }
   askItems().forEach(function(it){ if (S.ask[it.k]) out.push("FSM asked: " + it.q.replace(/[.?]$/, "") + ". " + (S.ask[it.k]==="Couldn't" ? "Could not check" : S.ask[it.k]) + ". " + end(S.ask_note[it.k])); });
   if (inBuilding() && S.crew_seen==="Yes") out.push("Crew on site: " + (names.join(", ") || "names not taken") + ". Uniform: " + (S.crew_uniform==="Yes" ? "all in uniform" : S.crew_uniform.toLowerCase()) + (S.crew_uniform_note ? " (" + S.crew_uniform_note + ")" : "") + ".");
+  if (inBuilding() && S.crew_seen==="Yes" && S.crew_noname) out.push("Crew on site without getting a name: " + S.crew_noname + ".");
   if (inBuilding() && S.crew_seen==="No") out.push("The crew was not there when I was.");
   if (inBuilding() && S.closet_checked==="Yes"){
     var cl = [["closet_organized","closet not organized"],["sds_present","no SDS sheets"],["chemicals_labelled","bottles with no label"],["chemicals_on_hand","chemicals missing"],["equipment_ok","equipment not right"]].filter(function(x){ return S[x[0]]==="No"; }).map(function(x){ return x[1]; });
