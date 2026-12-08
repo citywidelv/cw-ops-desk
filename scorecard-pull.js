@@ -1,4 +1,4 @@
-// City Wide Nevada FSM scorecard pull. Build 2026-11-21.
+// City Wide Nevada FSM scorecard pull. Build 2026-12-08 ($0 in-contract lines count at 35%).
 // Run on a signed-in tab at https://gocitywide.crm.dynamics.com/api/data/v9.2/WhoAmI.
 // Las Vegas runs in CW LV's Chrome (CRM user Joshua Smith), Northern Nevada in NNV Chrome. Send ONE javascript call:
 //   window.SCFG = { market:'lv', fsms:['Brett Stephens','Alejandro Manon','Jake Schmidt','Robert Krause'], mStart:'2026-11-01', asOf:'2026-11-21',
@@ -46,20 +46,36 @@ const WOC = await all(`msdyn_workorders?$select=msdyn_name,msdyn_completedon,msd
 const wAcc = [...new Set(WOC.map(w => w._msdyn_serviceaccount_value).filter(Boolean))], AF = {}, AN = {};
 for (let i = 0; i < wAcc.length; i += 40) (await all(`accounts?$select=name,_cwm_fsm_value&$filter=` + wAcc.slice(i, i + 40).map(a => `accountid eq ${a}`).join(' or '))).forEach(a => { AF[a.accountid] = a['_cwm_fsm_value' + FV] || ''; AN[a.accountid] = a.name || ''; });
 const wQ = [...new Set(WOC.map(w => w._cwm_originatingquote_value).filter(Boolean))], WQ = {};
-for (let i = 0; i < wQ.length; i += 40) (await all(`quotes?$select=quotenumber,_ownerid_value&$filter=` + wQ.slice(i, i + 40).map(q => `quoteid eq ${q}`).join(' or '))).forEach(q => WQ[q.quoteid] = q);
+for (let i = 0; i < wQ.length; i += 40) (await all(`quotes?$select=quotenumber,name,_ownerid_value&$filter=` + wQ.slice(i, i + 40).map(q => `quoteid eq ${q}`).join(' or '))).forEach(q => WQ[q.quoteid] = q);
 const woFsm = {}, woInfo = {};
 WOC.forEach(w => {
 const q = WQ[w._cwm_originatingquote_value], qo = q ? q['_ownerid_value' + FV] : '';
 const f = C.fsms.includes(qo) ? qo : AF[w._msdyn_serviceaccount_value];
 if (!C.fsms.includes(f)) return;
-woFsm[w.msdyn_workorderid] = f; woInfo[w.msdyn_workorderid] = { acct: AN[w._msdyn_serviceaccount_value] || '', d: ymd(w.msdyn_completedon).slice(5) };
+woFsm[w.msdyn_workorderid] = f; woInfo[w.msdyn_workorderid] = { acct: AN[w._msdyn_serviceaccount_value] || '', acctId: w._msdyn_serviceaccount_value, qName: q ? q.name || '' : '', d: ymd(w.msdyn_completedon).slice(5) };
 if (w.msdyn_subtotalamount > 0) F[f].osDone += w.msdyn_subtotalamount;
 });
 // ---- service lines on those work orders: billed, cost, vendor
-const SV = await all(`msdyn_workorderservices?$select=msdyn_name,msdyn_totalamount,msdyn_totalcost,_cwm_independentcontractor_value,_msdyn_workorder_value&$filter=msdyn_workorder/msdyn_completedon ge ${utc(local(C.mStart))} and msdyn_workorder/msdyn_completedon lt ${utc(new Date(endT))}`);
-const lines = [];
+const SV = await all(`msdyn_workorderservices?$select=msdyn_name,msdyn_totalamount,msdyn_totalcost,_cwm_independentcontractor_value,_msdyn_workorder_value,_msdyn_service_value&$filter=msdyn_workorder/msdyn_completedon ge ${utc(local(C.mStart))} and msdyn_workorder/msdyn_completedon lt ${utc(new Date(endT))}`);
+const lines = [], zeroCost = []; let accrued = 0;
 SV.forEach(l => { const f = woFsm[l._msdyn_workorder_value]; if (!f) return; const i = woInfo[l._msdyn_workorder_value];
-lines.push([i.d, f, cl(i.acct, 44), cl(l.msdyn_name, 34), Math.round(l.msdyn_totalamount || 0), Math.round(l.msdyn_totalcost || 0), cl(l['_cwm_independentcontractor_value' + FV], 32)]); });
+const row = [i.d, f, cl(i.acct, 44), cl(l.msdyn_name, 34), Math.round(l.msdyn_totalamount || 0), Math.round(l.msdyn_totalcost || 0), cl(l['_cwm_independentcontractor_value' + FV], 32)];
+lines.push(row); if (row[4] === 0 && row[5] > 0) zeroCost.push({ row, acctId: i.acctId, svcId: l._msdyn_service_value, svc: l.msdyn_name || '', q: i.qName }); });
+// ---- in-contract work (TJ, Dec 8 2026): a $0 line with a vendor cost is usually a visit the contract already pays for
+// (quarterly window washing, sweeping, HVAC PM). If the service account has an active agreement line for that service,
+// the line counts at the 35% floor: billed = cost / 0.65, so in-contract work neither drags margin down nor inflates it.
+// Matched on the same service item first, then the same first two words of the service; several matches pick the one
+// whose frequency the quote or service names. No match stays $0 (really not billed). Line field 8 = 'IC <agreement no.>'.
+const visits = d => { d = String(d || '').toLowerCase(); if (/quarter|qtr|qtly|\b4 ?x\b|four times/.test(d)) return 4; if (/\b3 ?x\b|three times|tri-?annual/.test(d)) return 3; if (/semi|bi-?annual|\b2 ?x\b|twice|6 month/.test(d)) return 2; if (/bi-?monthly|every other month|\b6 ?x\b/.test(d)) return 6; if (/annual|yearly|once a year|\b1 ?x\b/.test(d)) return 1; if (/month|week/.test(d)) return 12; return null; };
+const w2 = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).join(' ');
+const AGR = {};
+for (const a of [...new Set(zeroCost.map(z => z.acctId).filter(Boolean))]) AGR[a] = await all(`msdyn_agreements?$select=msdyn_autonumbering,cwm_monthlyprice,cwm_invoicedescription,cwm_osoccurrenceamount,_cwm_serviceitem_value&$filter=_msdyn_serviceaccount_value eq ${a} and statecode eq 0`);
+zeroCost.forEach(z => {
+const ags = (AGR[z.acctId] || []).map(a => { const v = visits(a.cwm_invoicedescription); return { no: a.msdyn_autonumbering || '', item: a._cwm_serviceitem_value, name: a['_cwm_serviceitem_value' + FV] || '', v, rpv: v ? (a.cwm_monthlyprice || 0) * 12 / v : (a.cwm_osoccurrenceamount || 0) }; }).filter(a => a.rpv > 0);
+let c = ags.filter(a => z.svcId && a.item === z.svcId); if (!c.length) c = ags.filter(a => w2(a.name) && w2(a.name) === w2(z.svc));
+if (c.length > 1) { const want = visits(z.q + ' ' + z.svc); const k = c.filter(a => want && a.v === want); if (k.length) c = k; c.sort((x, y) => x.rpv - y.rpv); }
+if (c.length) { z.row[4] = Math.round(z.row[5] / 0.65); z.row[7] = 'IC ' + c[0].no; accrued++; }
+});
 // ---- OS quotes won this month by an FSM, not completed yet
 const ids = Object.values(U), doneQ = new Set(wQ);
 if (ids.length) {
@@ -87,5 +103,5 @@ Object.values(F).forEach(o => { o.osDone = Math.round(o.osDone); o.osOpen = Math
 const out = { market: C.market, mStart: C.mStart, asOf: C.asOf, pulled: new Date().toISOString(), crmUser: me.fullname, cfg: C.cfg || null, fsms: F, lines: lines };
 window.name = JSON.stringify(out); // survives the tab navigating to the Ops Hub, where it is posted with sc_put
 document.body.innerHTML = ''; const a = document.createElement('article'); a.style.whiteSpace = 'pre-wrap'; a.textContent = 'SCSTART' + JSON.stringify(out) + 'SCEND'; document.body.appendChild(a);
-return 'user ' + me.fullname + ' | work orders ' + WOC.length + ' | lines ' + lines.length + ' | agreements ' + AGI.length + ' | inspections ' + INS.length;
+return 'user ' + me.fullname + ' | work orders ' + WOC.length + ' | lines ' + lines.length + ' (in contract ' + accrued + ' of ' + zeroCost.length + ' $0 lines)' + ' | agreements ' + AGI.length + ' | inspections ' + INS.length;
 })();
