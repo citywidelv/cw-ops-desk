@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>CW Ops Hub | City Wide Operations</title>
-<!-- build 2026-12-03-ledger: Alerts card carries type ledger (vendor ledger change requests, LedgerRequests.gs lcrAlertItems_, key lcr:<id>) under Requests and reports, assigned to the FSM the vendor picked or Robert when none was picked. Vendors > Ledger Change Requests opens ledger-requests.html. Same alerts_list / alerts_set payloads.
+<!-- build 2026-12-09-vstatus: vendor status dot on every vendor reply (vendor-status.js, vd_list read after paint, cached 12h). Green Active, yellow In Progress / Waiting for Account, red Prospect / Do Not Contact, grey not in directory. Robert's ask in Solutions Squad.
+     build 2026-12-03-ledger: Alerts card carries type ledger (vendor ledger change requests, LedgerRequests.gs lcrAlertItems_, key lcr:<id>) under Requests and reports, assigned to the FSM the vendor picked or Robert when none was picked. Vendors > Ledger Change Requests opens ledger-requests.html. Same alerts_list / alerts_set payloads.
      build 2026-11-21-overhaul: home page overhaul. FSM scorecard strip above Alerts reads sc_get (Scorecard.gs, backend v205) and never a repo file; scorecard-pull.js is the morning CRM pull. Alerts are first (hero, photo band, helper card and the full poster removed). You are (#alwho) moved to the page header. Search results open in a panel under the search box with arrow keys, Enter and Escape. Each menu opens as one panel with its groups side by side, aria-expanded on the buttons (CWNav.cascadeGroups / bind / place no longer used here; MENU and nav.js CW_NAV contract unchanged). Quick links show the first 4 plus All N. New Add vendor or building panel: vd_save (Prospect) and vd_act_account_save, both existing kinds; file uploads link to vendor-import.html and Admin Hub account-fsm.html. Alert rows lost the coloured stripe and got a category icon; tiles lost the dot and subtitle. Tokens: six step type scale 12/13/15/17/21/28, 44px controls, radius 6/11/18. Same alerts_list / alerts_set / alerts_assign / wt_assign payloads and the same data-* click contract.
      build 2026-11-02-reported: Alerts card also carries type ovreported, the "Things to report to the property" section of an Ovation porter checklist (Property notified / Resolved), so the FSM sees what the porter reported without opening every checklist.
      build 2026-10-23-ovation: Alerts card carries Ovation Hub items (types ovcheck / ovreport from Ovation.gs ovAlertItems_) under Requests and reports: porter checklists to approve (one button, Approved) and Ovation staff reports plus porter emergencies / maintenance requests (Reviewed / Scheduled / Done). An EMERGENCY summary paints red. Same alerts_list / alerts_set payloads.
@@ -676,6 +677,7 @@ details.card summary{padding:0 12px}
 <script src="nav.js"></script>
 <script src="https://citywidelv.github.io/cw-ops-desk/cw-nav.js"></script>
 <script src="https://citywidelv.github.io/cw-ops-desk/cw-auth.js"></script>
+<script src="vendor-status.js?v=20261209"></script>
 <script>
 var WEBHOOK = "https://script.google.com/macros/s/AKfycbzfNnrpidCbWB1DeUNgXvRhDFMQgApfpn-3C9GU45wMEHcJpWFl8ZQVo6PUBSRfEVfRdg/exec";
 var KEY = "cwOpsHubPass";
@@ -1745,6 +1747,8 @@ doneShown.forEach(function(it){ html += alBlock(it, []); });
 html += '</div>';
 }
 document.getElementById("albody").innerHTML = html;
+/* Dec 9 2026: vendor status dots on replies. Directory loads after this paint, then redraws once. */
+if(window.CWVendorStatus && !CWVendorStatus.ready() && AL.items.some(function(x){ return x.type === "response"; })) CWVendorStatus.load(WEBHOOK, CWAuth.get(), alRender);
 }
 var AL_ICON = {
 mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
@@ -1826,7 +1830,7 @@ title = it.internal || it.from;
 sub = it.internal ? 'Posted to vendors as <b>' + esc(it.from) + '</b>' : '';
 } else if(it.type === "response"){
 title = it.from;
-sub = 'Replied on <b>' + esc(it.about) + '</b>' + (it.internal ? ' (' + esc(it.internal) + ')' : '');
+sub = (window.CWVendorStatus && CWVendorStatus.ready() ? CWVendorStatus.badge(String(it.from || "").replace(/\s\([^)]*\)\s*$/, ""), it.email) + ' ' : '') + 'Replied on <b>' + esc(it.about) + '</b>' + (it.internal ? ' (' + esc(it.internal) + ')' : '');
 } else if(it.type === "supply"){
 title = it.about;
 sub = 'Reported by <b>' + esc(it.from) + '</b>';
@@ -2045,7 +2049,7 @@ if(m){ co = m[1]; name = m[2]; }
 var quoted = /^Quoted\s/.test(it.summary || "");
 var q = quoted ? '<div class="rquote">' + esc(it.summary.replace(/^Quoted\s+/, "")) + '<small>Quoted</small></div>' : '<div class="rquote soft">' + esc(it.summary || "Interested") + '</div>';
 return '<div class="arep' + (it.status ? ' done' : '') + '">' +
-'<div class="rwho"><div class="rco">' + esc(co) + '</div>' + (name ? '<div class="rname">' + esc(name) + '</div>' : '') + (it.when_nice ? '<div class="rwhen">' + esc(it.when_nice) + '</div>' : '') + '</div>' +
+'<div class="rwho"><div class="rco">' + esc(co) + '</div>' + (window.CWVendorStatus ? CWVendorStatus.badge(co, it.email) : '') + (name ? '<div class="rname">' + esc(name) + '</div>' : '') + (it.when_nice ? '<div class="rwhen">' + esc(it.when_nice) + '</div>' : '') + '</div>' +
 q + alActs(it) + '</div>';
 }
 function alClick(e){

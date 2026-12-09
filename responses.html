@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Vendor Responses | CW Ops Hub</title>
-<!-- build 2026-10-20b: Responded to / Not a fit on every reply, the same Alert Status marks as the Ops Hub Alerts card
+<!-- build 2026-12-09-vstatus: vendor status dot next to each company (vendor-status.js, vd_list after paint).
+     build 2026-10-20b: Responded to / Not a fit on every reply, the same Alert Status marks as the Ops Hub Alerts card
 (responses_list now returns marks + roster; alerts_set writes them). Who-picker shares the hub's cwAlertsWho name.
 Needs Attention filter, open-reply counts on each posting, #posting-id deep link opens that posting. -->
 <style>
@@ -155,6 +156,7 @@ p.lede{color:var(--grey);margin:12px 0 20px;max-width:66ch}
 <div class="foot">City Wide Facility Solutions &middot; Ops Hub &middot; Internal use only</div>
 
 <script src="https://citywidelv.github.io/cw-ops-desk/cw-auth.js"></script>
+<script src="vendor-status.js?v=20261209"></script>
 <script>
 var WEBHOOK = "https://script.google.com/macros/s/AKfycbzfNnrpidCbWB1DeUNgXvRhDFMQgApfpn-3C9GU45wMEHcJpWFl8ZQVo6PUBSRfEVfRdg/exec";
 var KEY = "cwOpsHubPass";
@@ -244,6 +246,7 @@ function rCard(r){
     + "</div>";
   return '<div class="rcard'+(m?" marked":"")+'" data-rid="'+esc(r.response_id||"")+'"><div class="rhead" onclick="this.parentNode.classList.toggle(\'open\')">'
     + "<b>"+esc(r.company||r.contact_name||"Vendor")+"</b>"
+    + (window.CWVendorStatus ? " " + CWVendorStatus.badge(r.company||"", r.email) : "")
     + '<span class="sub">'+(isQuote?"Quote":"Interest letter")+(r.received?" &middot; "+esc(r.received):"")+"</span>"
     + markChip(m)
     + (isQuote && r.quote_amount ? '<span class="amt">'+esc(fmtMoney(r.quote_amount))+"</span>" : "")
@@ -388,6 +391,7 @@ function load(pass){
         document.getElementById("app").classList.remove("hidden");
         fillWho();
         render();
+        if(window.CWVendorStatus) CWVendorStatus.load(WEBHOOK, pass, render);
         say(whoName() ? "" : "Pick your name at the top to mark replies.");
       }else{
         localStorage.removeItem(KEY);
