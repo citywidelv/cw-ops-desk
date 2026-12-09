@@ -2913,8 +2913,24 @@ function cwSendTest() {
   Logger.log('Sent. MAIL_FROM: ' + (from || '(blank)') + '. Aliases: ' + GmailApp.getAliases().join(', '));
 }
 
+// Dec 9 2026, TJ: Angel gets every vendor order the moment it comes in, both markets.
+// These notices go To the market service inbox (or To the vendor with the inbox on cc),
+// so the compliance rule in cwVendorRoute_ never reached them. Angel is on the LV
+// service inbox but not NNV, so Northern Nevada orders (Micro Clean, Dec 5 and Dec 9)
+// never reached him. Any tag on this list copies Angel, whatever module sends it.
+var CW_ANGEL_TAGS = { shop_int: 1, envirox: 1, supply_int: 1 };
+function cwAngelCc_(tag, opts) {
+  try {
+    if (!opts || !CW_ANGEL_TAGS[tag]) return;
+    var all = (String(opts.to || '') + ',' + String(opts.cc || '')).toLowerCase();
+    if (all.indexOf(CW_VENDOR_ADMIN.toLowerCase()) >= 0) return;
+    opts.cc = opts.cc ? String(opts.cc) + ',' + CW_VENDOR_ADMIN : CW_VENDOR_ADMIN;
+  } catch (e) {}
+}
+
 function cwMail_(tag, opts) {
   var mode; try { mode = cwMode_(tag); } catch (e) { mode = 'send'; }
+  cwAngelCc_(tag, opts);
   var hasFile = !!(opts && opts.attachments && opts.attachments.length);
   try {
     if (mode === 'skip') return;
