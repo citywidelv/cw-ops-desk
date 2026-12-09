@@ -384,7 +384,6 @@ var WEBHOOK = "https://script.google.com/macros/s/AKfycbzfNnrpidCbWB1DeUNgXvRhDF
 var BS_WEBHOOK = "https://script.google.com/macros/s/AKfycbwQKATsO_nRIKKaCJYqtjVDn3kPs5h71ChFdGudR8zYkxSeLOKufEvlRXWNNMxfG-oIKQ/exec";
 var state = { region: "Las Vegas", type: "contract", pay_type: "set", mode: "interest", fsm: "" };
 var FSM_ROSTER = {
-  allison:{ name:"Allison Donavan",title:"Facility Solutions Manager",  region:"Las Vegas", territory:"North" },
   alex:   { name:"Alex Manon",     title:"Facility Solutions Manager",  region:"Las Vegas", territory:"West" },
   brett:  { name:"Brett Stephens", title:"Facility Solutions Manager",  region:"Las Vegas", territory:"Southeast" },
   jake:   { name:"Jake Schmidt",   title:"Facility Solutions Manager",  region:"Las Vegas", territory:"Southwest" },
@@ -394,7 +393,7 @@ var FSM_ROSTER = {
   tj:     { name:"TJ Roberts",      title:"Chief Operating Officer",     region:"Las Vegas & Northern Nevada" }
 };
 var FSM_PHOTO_BASE = "https://emailer.emfluence.com/clients/citywide/uploadedfiles/Franchise-Location-Uploads/Las_Vegas/";
-var FSM_PHOTOS = { allison:"https://citywidelv.github.io/cw-ops-desk/images/fsm-allison-donovan.jpg",
+var FSM_PHOTOS = {
   alex:"IMG_4680.jpg", brett:"IMG_4080.PNG", jake:"IMG_3966.jpg",
   jeremy:"IMG_3968.jpg", robert:"IMG_3964.jpg", josh:"IMG_3963.jpg", tj:"IMG_3962.jpg" };
 // A value starting with http is used as is, anything else hangs off FSM_PHOTO_BASE.
