@@ -983,7 +983,10 @@ function ovNotifyReport_(doc) {
   var cfg = ovConfig_();
   var prop = ovPropIndex_()[String(doc.property || '').trim().toLowerCase()] || {};
   var porter = ovIsPorterReport_(doc), emergency = ovIsEmergency_(doc);
-  var to = ovEmails_(cfg.report_notify).concat(ovEmails_(prop.fsm_email));
+  // Dec 10 2026 (TJ): the property's FSM gets it. Config!report_notify is only the
+  // fallback for a property with no fsm_email on the Properties tab.
+  var to = ovEmails_(prop.fsm_email);
+  if (!to.length) to = ovEmails_(cfg.report_notify);
   if (emergency) to = to.concat(ovEmails_(cfg.emergency_notify));
   var seen = {}; to = to.filter(function (a) { var k = a.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; });
   if (!to.length) return '';
@@ -1531,7 +1534,10 @@ function ovVendorDaily() {
   checks.forEach(function (r) { var v = vendorOf(r.property); if (v.email) slot(v.email, v.name, String(r.property)).checks.push(r); });
   reports.forEach(function (r) { var v = vendorOf(r.property); if (v.email) slot(v.email, v.name, String(r.property)).reports.push(r); });
   expected.forEach(function (p) { var v = vendorOf(p.property); if (v.email) slot(v.email, v.name, String(p.property)).expected = true; });
-  var cc = ovEmails_(cfg.vendor_daily_cc);
+  // Dec 10 2026 (TJ): copy the FSM assigned to each property in the summary, not a
+  // fixed list. Config!vendor_daily_cc is only the fallback when none of those
+  // properties has an fsm_email on the Properties tab.
+  var fallbackCc = ovEmails_(cfg.vendor_daily_cc);
   var sent = 0;
   Object.keys(groups).forEach(function (email) {
     var g = groups[email];
@@ -1548,6 +1554,9 @@ function ovVendorDaily() {
     if (missing.length) bits.push(missing.length + ' missing checklist');
     var subject = (live ? '' : '[TEST to TJ, would go to ' + email + '] ') + 'Ovation Hub daily summary - ' + when + ' (' + bits.join(', ') + ')';
     var opts = { to: live ? email : OV_EDITOR, subject: subject, body: plain, htmlBody: html, name: cfg.sender_name || 'City Wide Facility Solutions' };
+    var cc = [], ccSeen = {};
+    names.forEach(function (n) { ovEmails_((byName[String(n).trim().toLowerCase()] || {}).fsm_email).forEach(function (e) { var k = e.toLowerCase(); if (!ccSeen[k]) { ccSeen[k] = 1; cc.push(e); } }); });
+    if (!cc.length) cc = fallbackCc;
     if (live && cc.length) opts.cc = cc.join(',');
     var rt = ovEmails_(cfg.reply_to)[0]; if (rt) opts.replyTo = rt;
     if (typeof cwMail_ === 'function') cwMail_('ovation_vendor_daily', opts); else MailApp.sendEmail(opts);

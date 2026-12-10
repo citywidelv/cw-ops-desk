@@ -17,15 +17,16 @@ var PASSCODE = '__REDACTED__';
 var LOGO = 'https://emailer.emfluence.com/clients/citywide/uploadedfiles/signature_logo.png';
 var BOARD_URL = 'https://citywidelv.github.io/cw-vendor-shop/opportunities.html';
 
+// Dec 10 2026 (TJ): Allison Donavan has left City Wide and is off the roster. AL_FSM_GONE in Alerts.gs still lists her.
 var FSM_ROSTER = {
-  allison:{ name: 'Allison Donavan',title: 'Facility Solutions Manager',  region: 'Las Vegas',                   territory: 'North', photo: 'https://citywidelv.github.io/cw-ops-desk/images/fsm-allison-donovan.jpg' },
   alex:   { name: 'Alex Manon',     title: 'Facility Solutions Manager',  region: 'Las Vegas',                   photo: 'https://emailer.emfluence.com/clients/citywide/uploadedfiles/Franchise-Location-Uploads/Las_Vegas/IMG_4680.jpg' },
   brett:  { name: 'Brett Stephens', title: 'Facility Solutions Manager',  region: 'Las Vegas',                   photo: 'https://emailer.emfluence.com/clients/citywide/uploadedfiles/Franchise-Location-Uploads/Las_Vegas/IMG_4080.PNG' },
   jake:   { name: 'Jake Schmidt',   title: 'Facility Solutions Manager',  region: 'Las Vegas',                   photo: 'https://emailer.emfluence.com/clients/citywide/uploadedfiles/Franchise-Location-Uploads/Las_Vegas/IMG_3966.jpg' },
   jeremy: { name: 'Jeremy Walker',  title: 'General Manager',             region: 'Northern Nevada',             photo: 'https://emailer.emfluence.com/clients/citywide/uploadedfiles/Franchise-Location-Uploads/Las_Vegas/IMG_3968.jpg' },
   robert: { name: 'Robert Krause',  title: 'Director of Operations',      region: 'Las Vegas',                   photo: 'https://emailer.emfluence.com/clients/citywide/uploadedfiles/Franchise-Location-Uploads/Las_Vegas/IMG_3964.jpg' },
   josh:   { name: 'Joshua Smith',   title: 'Business Operations Manager', region: 'Las Vegas & Northern Nevada', photo: 'https://emailer.emfluence.com/clients/citywide/uploadedfiles/Franchise-Location-Uploads/Las_Vegas/IMG_3963.jpg' },
-  tj:     { name: 'TJ Roberts',      title: 'Chief Operating Officer',     region: 'Las Vegas & Northern Nevada', photo: 'https://emailer.emfluence.com/clients/citywide/uploadedfiles/Franchise-Location-Uploads/Las_Vegas/IMG_3962.jpg' }
+  tj:     { name: 'TJ Roberts',      title: 'Chief Operating Officer',     region: 'Las Vegas & Northern Nevada', photo: 'https://emailer.emfluence.com/clients/citywide/uploadedfiles/Franchise-Location-Uploads/Las_Vegas/IMG_3962.jpg' },
+  angel:  { name: 'Angel Nieves',   title: 'Recruiter / Ops Admin',       region: 'Las Vegas',                   photo: 'https://citywidelv.github.io/cw-ops-desk/images/fsm-angel-nieves.jpg' }
 };
 
 
@@ -2662,6 +2663,8 @@ if (d && String(d.kind||'').indexOf('vm_') === 0) return vmDispatch(d);
   if (d && String(d.kind||'').indexOf('bs_') === 0) return bsvDispatch(d);   // Building Surveys cloud copy (BuildingSurveys.gs), Sep 25 2026
   if (d && String(d.kind||'').indexOf('wt_') === 0) return wtDispatch(d);   // Work ticket billing queue (WorkTicketsHub.gs), Oct 15 2026
   if (d && String(d.kind||'').indexOf('ov_') === 0) return ovDispatch(d);   // Oct 22 2026: Ovation Hub (Ovation.gs), own passcode OV_PASSCODE
+  if (d && String(d.kind||'').indexOf('sc_') === 0) return scDispatch(d);   // FSM scorecard store (Scorecard.gs), Nov 21 2026
+  if (d && String(d.kind||'').indexOf('lcr_') === 0) return lcrDispatch(d);   // Vendor ledger change requests (LedgerRequests.gs), Dec 3 2026
   return doPostBase(e);
 }
 
@@ -3117,54 +3120,117 @@ function cwDigestInclude_(r) {
   if (/^\[test|^test \||zz selftest|\[test to /i.test(String(r.subject || ''))) return false;
   return true;
 }
+// Dec 10 2026 (TJ, for Robert): the daily and weekly rollups list ONLY what is still
+// open on the Ops Hub Alerts card, by FSM. No notices log, no night manager recaps
+// (the FSMs read those on the hub), no handyman work tickets, no past-due or red
+// boxes. A plain, friendly reminder. Nothing open = no email. The notices log rows
+// are still marked sent and the night recap cutoff and crew check email still run,
+// so nothing piles up behind the scenes.
+var CW_OPEN_SKIP_TYPES = { night: 1, ticket: 1, workdone: 1 };
+var CW_OPEN_KIND = { posting: 'Posting on the vendor board', response: 'Vendor reply', supply: 'Supply report', shop: 'Vendor shop order',
+  workreq: 'Client work request', review: 'Form to review', ovcheck: 'Ovation checklist to approve', ovreport: 'Ovation report or request',
+  ovreported: 'Ovation item to pass to the property', ledger: 'Vendor ledger request' };
+function cwOpenHubItems_() {
+  var out = [];
+  if (typeof alList_ !== 'function') return out;
+  (alList_({}).items || []).forEach(function (it) {
+    if (it.status || CW_OPEN_SKIP_TYPES[it.type]) return;
+    var t = null;
+    try { if (it.when) t = Utilities.parseDate(it.when, 'America/Los_Angeles', "yyyy-MM-dd'T'HH:mm:ss"); } catch (pe) { t = null; }
+    var fk = String(it.fsm || '').toLowerCase();
+    var fname = (fk && typeof FSM_ROSTER !== 'undefined' && FSM_ROSTER[fk]) ? FSM_ROSTER[fk].name : '';
+    var title = it.type === 'posting' ? String(it.from || '') : String(it.about || '');
+    if (it.internal && title.toLowerCase().indexOf(String(it.internal).toLowerCase()) < 0) title += ' (' + it.internal + ')';
+    var detail = it.type === 'response' ? String(it.from || '') : String(it.summary || '');
+    out.push({ type: it.type, market: cwFsmMarket_(fk) || cwMarketKey_(it.region), fsm: fname,
+      title: title || 'No building given', detail: (it.type !== 'response' && detail.length > 140) ? detail.slice(0, 137) + '...' : detail,
+      since: it.when_nice || '', ms: t ? t.getTime() : 0 });
+  });
+  // One line per posting for vendor replies, and repeat reports of the same thing merged.
+  var merged = [], seen = {};
+  out.forEach(function (x) {
+    var k = x.type === 'response' ? 'resp|' + x.fsm + '|' + x.title : x.type + '|' + x.fsm + '|' + x.title + '|' + x.detail;
+    var g = seen[k];
+    if (!g) { g = seen[k] = { type: x.type, market: x.market, fsm: x.fsm, title: x.title, detail: x.detail, since: x.since, ms: x.ms, names: [], n: 0 }; merged.push(g); }
+    g.n++;
+    var nm = x.type === 'response' ? String(x.detail || '').replace(/\s*\(.*$/, '') : '';
+    if (nm && g.names.indexOf(nm) < 0) g.names.push(nm);
+    if (x.ms && (!g.ms || x.ms < g.ms)) { g.ms = x.ms; g.since = x.since; }
+  });
+  merged.forEach(function (g) {
+    if (g.type === 'response') { g.kind = g.n === 1 ? 'Vendor reply' : 'Vendor replies'; g.detail = g.n + (g.n === 1 ? ' reply' : ' replies') + ' not marked yet: ' + g.names.join(', '); }
+    else if (g.n > 1) g.detail += ' (reported ' + g.n + ' times)';
+  });
+  merged.sort(function (a, b) { return (a.ms || 9e15) - (b.ms || 9e15); });
+  return merged;
+}
+function cwOpenHtml_(marketName, when, items) {
+  var F = 'font-family:Verdana,Arial,sans-serif;';
+  var byFsm = {}, names = [];
+  items.forEach(function (x) { var k = x.fsm || 'No FSM assigned'; if (!byFsm[k]) { byFsm[k] = []; names.push(k); } byFsm[k].push(x); });
+  names.sort(function (a, b) { return a === 'No FSM assigned' ? 1 : b === 'No FSM assigned' ? -1 : (a < b ? -1 : 1); });
+  var body = names.map(function (n) {
+    var rows = byFsm[n].map(function (x) {
+      return '<tr><td style="padding:8px 0;border-top:1px solid #EEEEEE;' + F + 'font-size:13px;color:#2d2a26;line-height:1.5;">' +
+        '<b>' + _esc(x.title) + '</b><br><span style="color:#636466;">' + _esc(x.kind || CW_OPEN_KIND[x.type] || x.type) + (x.since ? ', since ' + _esc(x.since) : '') + '</span>' +
+        (x.detail ? '<br>' + _esc(x.detail) : '') + '</td></tr>';
+    }).join('');
+    return '<p style="margin:22px 0 4px;' + F + 'font-size:14px;font-weight:bold;color:#2d2a26;">' + _esc(n) + ' <span style="font-weight:normal;color:#636466;">(' + byFsm[n].length + ')</span></p>' +
+      '<table border="0" cellpadding="0" cellspacing="0" width="100%">' + rows + '</table>';
+  }).join('');
+  return '' +
+    '<table bgcolor="#f4f4f4" border="0" cellpadding="0" cellspacing="0" width="100%"><tr><td align="center" style="padding:20px 0;">' +
+    '<table bgcolor="#ffffff" border="0" cellpadding="0" cellspacing="0" width="680" style="max-width:680px;">' +
+    '<tr><td style="padding:24px 30px 0;"><img src="' + LOGO + '" height="38" alt="City Wide Facility Solutions" style="display:block;border:0;height:38px;width:auto;"></td></tr>' +
+    '<tr><td style="padding:18px 30px 30px;">' +
+    '<p style="margin:0 0 6px;' + F + 'font-size:16px;font-weight:bold;color:#2d2a26;">Still open on the hub, ' + _esc(marketName) + '</p>' +
+    '<p style="margin:0 0 6px;' + F + 'font-size:13px;color:#636466;">' + _esc(when) + '</p>' +
+    '<p style="margin:0;' + F + 'font-size:13px;color:#2d2a26;line-height:1.55;">A quick look at what is still open on the Ops Hub. Once something is taken care of, mark it on the Alerts card and it drops off this list.</p>' +
+    body +
+    '<p style="margin:24px 0 0;"><a href="' + CW_ALERTS_URL + '" style="display:inline-block;background:#2d2a26;color:#ffffff;' + F + 'font-size:13px;font-weight:bold;text-decoration:none;padding:10px 18px;border-radius:4px;">Open the Alerts card</a></p>' +
+    '<p style="margin:22px 0 0;' + F + 'font-size:11px;line-height:1.6;color:#999999;">City Wide Facility Solutions. GoCityWide.com</p>' +
+    '</td></tr></table></td></tr></table>';
+}
+function cwOpenPlain_(marketName, when, items) {
+  var l = ['Still open on the hub, ' + marketName + ' - ' + when, '', 'A quick look at what is still open on the Ops Hub. Once something is taken care of, mark it on the Alerts card and it drops off this list.', ''];
+  var byFsm = {}, names = [];
+  items.forEach(function (x) { var k = x.fsm || 'No FSM assigned'; if (!byFsm[k]) { byFsm[k] = []; names.push(k); } byFsm[k].push(x); });
+  names.forEach(function (n) {
+    l.push(n + ' (' + byFsm[n].length + ')');
+    byFsm[n].forEach(function (x) { l.push('  * ' + x.title + ' - ' + (x.kind || CW_OPEN_KIND[x.type] || x.type) + (x.since ? ', since ' + x.since : '') + (x.detail ? '. ' + x.detail : '')); });
+    l.push('');
+  });
+  l.push('Alerts card: ' + CW_ALERTS_URL);
+  return l.join('\n');
+}
 function cwSendMarketDigest_(mode, opts) {
   opts = opts || {};
   var test = !!opts.test;
   var weekly = mode === 'weekly';
   var sh = cwDigestSheet_();
   var now = new Date();
-  var lastRun = Number(sh.getRange(CW_DIGEST_LAST_CELL).getValue()) || (now.getTime() - 24 * 3600000);
-  var since = new Date(weekly ? now.getTime() - 7 * 24 * 3600000 : lastRun);
   var all = cwRows_(sh);
-  var rows = all.filter(function (r) {
-    if (r.cadence === 'immediate') return r.queued >= since;
-    return !r.sent || (weekly && r.queued >= since);
-  });
-  var skip = cwDigestHandled_(rows.filter(function (r) { return !r.sent; }));
-  rows = rows.filter(function (r) { return !skip[r.i] && cwDigestInclude_(r); });
-  rows.sort(function (a, b) { return a.queued - b.queued; });
-  var acctMap = cwAccountMarketMap_();
-  var open = cwOpenSupplyAlerts_();
-  var when = weekly
-    ? 'week of ' + Utilities.formatDate(since, 'America/Los_Angeles', 'MMM d') + ' to ' + Utilities.formatDate(now, 'America/Los_Angeles', 'MMM d')
-    : Utilities.formatDate(now, 'America/Los_Angeles', 'EEE MMM d');
-  var note = weekly
-    ? 'Everything that came through in the last 7 days. Items marked "sent immediately" already reached the people who handle them when they happened.'
-    : 'Everything since the last rollup. Items marked "sent immediately" already reached the people who handle them when they happened.';
+  var unsent = all.filter(function (r) { return !r.sent && r.cadence !== 'immediate'; });
+  var open = [];
+  try { open = cwOpenHubItems_(); } catch (oe) { open = []; }
+  var when = Utilities.formatDate(now, 'America/Los_Angeles', 'EEE MMM d');
   var out = [], crewRows = [], commits = [];
   CW_DIGEST_MARKETS.forEach(function (m) {
-    var mine = rows.filter(function (r) { var k = cwRowMarket_(r, acctMap); return !k || k === m.key; });
-    var alerts = open.filter(function (a) { return !a.market || a.market === m.key; });
+    // The night recap block is no longer emailed, but it still moves the recap cutoff
+    // and feeds the separate background check email.
     var night = null;
-    try { night = nidBlock_(m.name, m.nid, weekly ? since.getTime() : 0); } catch (ne) { out.push(m.name + ': inspections block failed ' + ne); }
-    var nCount = night ? night.count : 0;
-    if (!mine.length && !alerts.length && !nCount) { out.push(m.name + ': nothing to send'); return; }
-    var to = test ? CW_TEST_TO : cwDigestCfg_(m.cfg);
-    var label = (weekly ? 'Weekly rollup' : 'Daily rollup') + ' - ' + m.name;
-    var html = cwDigestHtml_(label, when, mine, note, alerts, night ? night.html : '', weekly ? "This week's inspections" : "Last night's inspections");
-    var plain = cwAlertsPlain_(alerts) + (night && night.text ? night.text + '\n\n' : '') + cwDigestPlain_(label, when, mine);
-    var total = mine.length + nCount;
-    var late = alerts.filter(function (a) { return a.late && !cwIsOvAlert_(a); }).length;   // matches the red box; Ovation items are 'waiting', not past due
-    cwSend_({ to: to, name: CW_DIGEST_SENDER,
-      subject: (test ? '[TEST] ' : '') + (late ? '[' + late + ' past due] ' : '') +
-        'City Wide ' + m.name + ' ' + (weekly ? 'weekly' : 'daily') + ' rollup - ' + when + ' (' + total + (total === 1 ? ' item)' : ' items)'),
-      htmlBody: html, body: plain });
+    try { night = nidBlock_(m.name, m.nid, 0); } catch (ne) { out.push(m.name + ': inspections cutoff failed ' + ne); }
     if (night) { crewRows = crewRows.concat(night.rows || []); commits.push(night.commit); }
-    out.push(m.name + ': ' + mine.length + ' item(s), ' + nCount + ' inspection(s), ' + alerts.length + ' alert(s) to ' + to);
+    var mine = open.filter(function (x) { return !x.market || x.market === m.key; });
+    if (!mine.length) { out.push(m.name + ': nothing open, no email'); return; }
+    var to = test ? CW_TEST_TO : cwDigestCfg_(m.cfg);
+    cwSend_({ to: to, name: CW_DIGEST_SENDER,
+      subject: (test ? '[TEST] ' : '') + 'Still open on the hub, ' + m.name + (weekly ? ' (weekly)' : '') + ' - ' + when + ' (' + mine.length + (mine.length === 1 ? ' item)' : ' items)'),
+      htmlBody: cwOpenHtml_(m.name + (weekly ? ', weekly' : ''), when, mine), body: cwOpenPlain_(m.name, when, mine) });
+    out.push(m.name + ': ' + mine.length + ' open item(s) to ' + to);
   });
   if (!test) {
-    rows.forEach(function (r) { if (!r.sent) sh.getRange(r.i + 1, 6).setValue(true); });
-    Object.keys(skip).forEach(function (i) { sh.getRange(Number(i) + 1, 6).setValue(true); });
+    unsent.forEach(function (r) { sh.getRange(r.i + 1, 6).setValue(true); });
     sh.getRange(CW_DIGEST_LAST_CELL).setValue(now.getTime());
     commits.forEach(function (c) { try { c(); } catch (ce) { out.push('inspection cutoff failed ' + ce); } });
     try { if (typeof nidCrewSend_ === 'function') out.push(nidCrewSend_(crewRows, false)); } catch (ce2) { out.push('crew checks failed: ' + ce2); }
@@ -3250,7 +3316,7 @@ function cwWorkTicketMarket_(id, acctMap) {
     try {
       (wtAll_().tickets || []).forEach(function (t) {
         var acc = String(t.account || '').toLowerCase().trim();
-        CW_WT_MARKET_CACHE[t.id] = (acctMap && acc && acctMap[acc]) || cwFsmMarket_(t.fsm) || cwAddrMarket_(t.address) || '';
+        CW_WT_MARKET_CACHE[t.id] = (acctMap && acc && acctMap[acc]) || cwMarketKey_(t.market) || cwFsmMarket_(t.fsm) || cwAddrMarket_(t.address) || '';   // Dec 4 2026: market picked on the form
       });
     } catch (e) {}
   }
