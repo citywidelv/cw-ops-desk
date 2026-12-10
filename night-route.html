@@ -188,6 +188,7 @@ table.log td{padding:10px;border-bottom:1px solid var(--border);vertical-align:t
 </div>
 
 <div id="loading">
+<p class="hint hidden" id="slowNote" role="status">This is taking longer than usual. Trying again for you...</p>
 <div class="card"><div class="skel" style="width:40%"></div><div class="skel big"></div></div>
 <div class="card"><div class="skel" style="width:55%"></div><div class="skel big"></div></div>
 </div>
@@ -286,11 +287,12 @@ var WEBHOOK = "https://script.google.com/macros/s/AKfycbzfNnrpidCbWB1DeUNgXvRhDF
 var DRAFT_KEY = "cwNightRouteDraft";
 var WHO_KEY = "cwNightRouteWho";
 var MKT_KEY = "cwNightInspMarket";
+var CTX_KEY = "cwNightRouteCtx";
 
 var REASONS = ["Regular check","New building","Client complained","Work order","Phone only","Photos from crew"];
 var SUGGEST = ["Restrooms clean and stocked","Soap and paper towel dispensers full","All trash out and liners replaced","Hard floors mopped, no streaks","No debris in corners or behind doors","Lobby first impression","Client contact's work area","Break room wiped down","Entry glass clean","Dusting on high surfaces","Doors locked and lights off"];
 
-var PASS="", CTX=null, CHECKS={}, dirty=false, saving=false, sending=false;
+var PASS="", CTX=null, CHECKS={}, dirty=false, saving=false, sending=false, checking=false, loadSeq=0;
 var S = null;
 
 function $(id){ return document.getElementById(id); }
@@ -299,6 +301,30 @@ function show(id,on){ var el=typeof id==="string"?$(id):id; if(el) el.classList.
 function ls(fn){ try{ return fn(); }catch(e){ return null; } }
 function uid(){ return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7); }
 function post(body){ body.passcode=PASS; return fetch(WEBHOOK,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(body)}).then(function(r){ return r.json(); }); }
+
+/* Reads only. The Google side sometimes leaves a request hanging while a second
+   one comes straight back, so after 10 seconds ask again (3 tries, first answer
+   wins). Never used for save or send, which must not run twice. */
+function postRead(body,onSlow){
+  return new Promise(function(ok,no){
+    var tries=0, live=0, done=false, timer=null, cap=null;
+    function fin(fn,v){ if(done) return; done=true; clearTimeout(timer); clearTimeout(cap); fn(v); }
+    function go(){
+      if(done) return;
+      tries++; live++;
+      if(tries>1&&onSlow) onSlow(tries);
+      post(Object.assign({},body)).then(function(r){ fin(ok,r); },function(err){
+        live--;
+        if(done) return;
+        if(tries<3){ clearTimeout(timer); timer=setTimeout(go,1500); }
+        else if(!live) fin(no,err);
+      });
+      if(tries<3) timer=setTimeout(go,10000);
+    }
+    cap=setTimeout(function(){ fin(no,new Error("timed out")); },60000);
+    go();
+  });
+}
 
 /* The night a route is for. An FSM plans forward, so Tonight is today's date
    whatever time they write it. The recap page uses a different rule, rolling
@@ -398,6 +424,7 @@ function addStop(a){
   if(dupe){ $("acctHint").textContent=a.name+" is already on tonight's route."; return; }
   var st=newStop(a);
   var std=CHECKS[a.id]||CHECKS[a.name.toLowerCase()];
+  if(checksIn!==S.market) st.no_checks_yet=true;
   if(std&&std.items.length){ st.check_items=std.items.slice(); st.keep_on_account=true; }
   S.stops.forEach(function(s){ s.open=false; });
   S.stops.push(st);
@@ -545,34 +572,73 @@ function paintSendState(){
 }
 
 /* --------------------------------------------------------------- loading -- */
+/* Paints from the list this device saw last time, then refreshes it behind the
+   page. The saved route and the standing checks load alongside, so one slow
+   answer does not hold up the rest. */
 function loadCtx(){
   var mkt=S.market;
+  var cached=ls(function(){ return JSON.parse(localStorage.getItem(CTX_KEY+"_"+mkt)||"null"); });
+  if(cached&&!(cached.accounts&&cached.accounts.length)) cached=null;
   CTX=null; CHECKS={};
-  post({kind:"ni_context", market:mkt}).then(function(r){
+  loadExisting();
+  loadChecks(mkt);
+  if(cached) useCtx(cached,true);
+  else $("acctHint").textContent="Loading the building list...";
+  postRead({kind:"ni_context", market:mkt, lite:true},function(){ if(mkt===S.market) show("slowNote",true); }).then(function(r){
     if(mkt!==S.market) return; // market changed while this was loading; the newer request paints
     if(!r||!r.ok){
       if(r&&CWAuth.isPassError(r.error)){ CWAuth.locked("ops",r.error); return; }
-      $("acctHint").textContent=(r&&r.error)||"Could not load the building list. Reload the page.";
+      if(!cached) $("acctHint").textContent=(r&&r.error)||"Could not load the building list. Reload the page.";
       show("loading",false); show("main",true); return;
     }
-    CTX=r; CHECKS=r.account_checks||{};
-    var opts='<option value="">Pick your name...</option>';
-    (r.fsms||[]).forEach(function(p){ opts+='<option value="'+esc(p.name)+'" data-em="'+esc(p.email||"")+'" data-m="'+esc(p.market||"")+'">'+esc(p.name)+'</option>'; });
-    $("fsm").innerHTML=opts;
-    if(S.fsm) $("fsm").value=S.fsm;
-    show("loading",false); show("main",true);
-    paintSetup(); paintStops(); loadExisting();
+    ls(function(){ localStorage.setItem(CTX_KEY+"_"+mkt, JSON.stringify({region:r.region, accounts:r.accounts, fsms:r.fsms, night_managers:r.night_managers})); });
+    if($("acctHint").textContent.indexOf("Loading")===0) $("acctHint").textContent="";
+    useCtx(r,!cached);
   }).catch(function(){
-    $("acctHint").textContent="Could not reach the server. Check your connection and reload.";
+    if(mkt!==S.market) return;
+    if(!cached) $("acctHint").textContent="Could not reach the server. Check your connection and reload.";
     show("loading",false); show("main",true);
   });
 }
+function useCtx(r,first){
+  CTX=r;
+  var opts='<option value="">Pick your name...</option>';
+  (r.fsms||[]).forEach(function(p){ opts+='<option value="'+esc(p.name)+'" data-em="'+esc(p.email||"")+'" data-m="'+esc(p.market||"")+'">'+esc(p.name)+'</option>'; });
+  $("fsm").innerHTML=opts;
+  if(S.fsm) $("fsm").value=S.fsm;
+  show("loading",false); show("main",true);
+  paintSetup();
+  if(first) paintStops(); // a later refresh must not redraw a box somebody is typing in
+}
+function loadChecks(mkt){
+  postRead({kind:"ni_route", market:mkt}).then(function(r){
+    if(mkt!==S.market||!r||!r.ok) return;
+    CHECKS=r.account_checks||{};
+    // Buildings added before this came back still get their standing checks.
+    var put=0;
+    S.stops.forEach(function(s){
+      if(!s.no_checks_yet) return;
+      delete s.no_checks_yet;
+      var std=CHECKS[s.account_id]||CHECKS[(s.account_name||"").toLowerCase()];
+      if(std&&std.items.length&&!s.check_items.length){ s.check_items=std.items.slice(); s.keep_on_account=true; put++; }
+    });
+    checksIn=mkt;
+    if(put){ save(); paintStops(); }
+  }).catch(function(){});
+}
+var checksIn="";
 
 /* Pull anything already saved for this FSM, night manager and night, so a
    second visit edits the route instead of writing a duplicate. */
 function loadExisting(quiet){
+  var seq=++loadSeq; // only the newest lookup may paint
+  checking=false;
   if(!S.fsm||!S.nm_name) return;
-  post({kind:"ni_route_list", market:S.market, report_date:S.report_date, fsm:S.fsm, nm_name:S.nm_name}).then(function(r){
+  checking=true;
+  postRead({kind:"ni_route_list", market:S.market, report_date:S.report_date, fsm:S.fsm, nm_name:S.nm_name}).then(function(r){
+    if(seq!==loadSeq) return;
+    checking=false;
+    if($("sendErr").textContent.indexOf("Still checking")===0) $("sendErr").textContent="";
     if(!r||!r.ok||!r.stops) return;
     if(!r.stops.length){ show("loadedNote",false); paintStatus([]); return; }
     var have={}, byName={};
@@ -600,7 +666,7 @@ function loadExisting(quiet){
       show("loadedNote",true);
     }
     save(); paintStops(); paintStatus(r.stops);
-  });
+  }).catch(function(){ if(seq===loadSeq) checking=false; });
 }
 
 function paintStatus(stops){
@@ -627,6 +693,7 @@ function readyCheck(verb){
   if(!S.fsm){ e.textContent="Pick your name first."; return false; }
   if(!S.nm_name){ e.textContent="Pick the night manager first."; return false; }
   if(!S.stops.length){ e.textContent="Add at least one building."; return false; }
+  if(checking){ e.textContent="Still checking for a route you already saved. Try again in a few seconds."; return false; }
   var blank=S.stops.filter(function(s){ return !(s.instructions||"").trim(); });
   if(blank.length){
     e.textContent="Say what to do at "+blank[0].account_name+" before you "+verb+".";
@@ -704,7 +771,7 @@ function copyLast(){
   var prev=new Date(S.report_date.replace(/-/g,"/")); prev.setDate(prev.getDate()-1);
   var iso=prev.getFullYear()+"-"+("0"+(prev.getMonth()+1)).slice(-2)+"-"+("0"+prev.getDate()).slice(-2);
   $("acctHint").textContent="Looking for "+pretty(iso)+"...";
-  post({kind:"ni_route_list", market:S.market, report_date:iso, fsm:S.fsm}).then(function(r){
+  postRead({kind:"ni_route_list", market:S.market, report_date:iso, fsm:S.fsm}).then(function(r){
     if(!r||!r.ok||!r.stops||!r.stops.length){ $("acctHint").textContent="Nothing on file for "+pretty(iso)+"."; return; }
     var added=0;
     r.stops.forEach(function(x){
