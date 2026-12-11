@@ -2921,7 +2921,13 @@ function cwSendTest() {
 // so the compliance rule in cwVendorRoute_ never reached them. Angel is on the LV
 // service inbox but not NNV, so Northern Nevada orders (Micro Clean, Dec 5 and Dec 9)
 // never reached him. Any tag on this list copies Angel, whatever module sends it.
-var CW_ANGEL_TAGS = { shop_int: 1, envirox: 1, supply_int: 1 };
+// Dec 10 2026, TJ: every hub notice about vendors goes to Angel too. Supplies, shop and
+// EnvirOx orders, vendor replies, new postings, vendor invoices, COI and insurance uploads,
+// profile changes, evaluations, background check and badge requests, cleaner reviews,
+// snow reports and Do Not Email. Confirmations sent To a vendor are not on this list.
+var CW_ANGEL_TAGS = { shop_int: 1, envirox: 1, supply_int: 1, response: 1, posting: 1,
+  invoice_int: 1, invup_int: 1, coiupload_int: 1, profile_int: 1, vd_eval: 1, ob_bc_request: 1,
+  aq_badge_nnv: 1, cleaner: 1, snow_int: 1, dne_active: 1, vs_edit: 1 };
 function cwAngelCc_(tag, opts) {
   try {
     if (!opts || !CW_ANGEL_TAGS[tag]) return;

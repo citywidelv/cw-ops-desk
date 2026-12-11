@@ -973,6 +973,7 @@ function vdBcSend_(data) {
         cwSend_({
           to: test ? testTo : to,
           replyTo: mk.compliance,
+          bcc: test ? '' : CW_VENDOR_ADMIN,
           name: VD_BC_SENDER,
           subject: (test ? '[TEST for ' + to + '] ' : '') + subject,
           htmlBody: vdBcHtml_(body, mk, test, to),
@@ -1769,6 +1770,7 @@ function vdInvite_(data) {
       replyTo: fsm && fsm.email ? fsm.email : mk.reply,
       name: mk.sender,
       subject: subject,
+      bcc: test ? '' : CW_VENDOR_ADMIN,
       htmlBody: vdInvEmailHtml_(em, filled, mk, link, test, fsm),
       body: vdInvEmailText_(em, filled, mk, link, test, fsm)
     });

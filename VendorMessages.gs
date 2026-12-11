@@ -113,7 +113,7 @@ function vmSend_(d) {
         htmlBody: html,
         body: plain
       };
-      if (!test) opts.bcc = c.join(',');
+      if (!test) opts.bcc = c.join(',') + (n === 0 ? ',' + CW_VENDOR_ADMIN : '');   // Dec 10 2026: Angel gets one copy
       cwSend_(opts);
       sent += test ? 0 : c.length;
     } catch (e) { errs.push('Chunk ' + (n + 1) + ': ' + String(e && e.message || e)); }

@@ -486,6 +486,7 @@ function insSend_(d) {
       cwSend_({
         to: actualTo,
         replyTo: mk.compliance,
+        bcc: test ? '' : CW_VENDOR_ADMIN,
         name: senderName,
         subject: subject,
         htmlBody: html,

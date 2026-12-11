@@ -517,6 +517,7 @@ function vioSendVendor_(market, test, to, cc, replyTo, subject, html, nid) {
   var emailStatus = '';
   var relayMissing = false;
   var snd = vioSender_(market);
+  var vioBcc = test ? '' : CW_VENDOR_ADMIN;   // Dec 10 2026, TJ: Angel gets a copy of every violation notice
   if (market === 'Northern Nevada' && !test) {
     var relayUrl = PropertiesService.getScriptProperties().getProperty('VIO_RENO_URL');
     var relaySecret = PropertiesService.getScriptProperties().getProperty('VIO_SECRET');
@@ -528,19 +529,19 @@ function vioSendVendor_(market, test, to, cc, replyTo, subject, html, nid) {
         muteHttpExceptions: true, followRedirects: true
       });
       var rj = {}; try { rj = JSON.parse(resp.getContentText()); } catch (pe) {}
-      if (rj.ok) { emailStatus = 'sent via Reno'; }
+      if (rj.ok) { emailStatus = 'sent via Reno'; if (vioBcc) { try { cwSend_({ to: vioBcc, subject: 'Copy: ' + subject, htmlBody: html, name: snd.name, bcc: vioBcc, body: 'Copy of notice ' + nid + ' sent to ' + to }); } catch (ce) {} } }
       else { emailStatus = 'RELAY FAILED, sent from LV'; relayMissing = true; }
     } else { relayMissing = true; }
     if (relayMissing) {
       cwSend_({ to: to, cc: cc, replyTo: replyTo, subject: subject,
-        htmlBody: html, name: snd.name,
+        htmlBody: html, name: snd.name, bcc: vioBcc,
         body: 'Notice ' + nid + '. Open in an HTML mail client.' });
       emailStatus = emailStatus === 'RELAY FAILED, sent from LV' ? emailStatus :
         'sent from LV (no Reno relay configured)';
     }
   } else {
     cwSend_({ to: to, cc: cc, replyTo: replyTo, subject: subject,
-      htmlBody: html, name: snd.name,
+      htmlBody: html, name: snd.name, bcc: vioBcc,
       body: 'Notice ' + nid + '. Open in an HTML mail client.' });
     emailStatus = test ? 'TEST sent to ' + VIO_TEST_TO : 'sent';
   }
