@@ -14,6 +14,7 @@
 // Dec 2 2026: used to clear 64 night-manager crew names (profile people and non-names) from the Cleaner Tracker; rows kept on the Cleared NM Names tab. Body is the no-op again.
 // Dec 3 2026: used to dry run the action-items-only night alert rule (alNight_, nidBlock_, niAttn_) before deploying it. Body is the no-op again.
 // Dec 10 2026: used to preview the open-items-only rollup (cwOpenHubItems_, cwDigestPreview). Body is the no-op again.
+// Dec 14 2026: SendConfig digest_hour was 7 (left from Nov 22); set back to 10, reran cwInstallDigestTrigger (10:05 tick), reset L1 so today's weekly resends at 10, previewed with postings and vendor replies dropped from the rollup. Body is the no-op again.
 function cwRunNow() {
   Logger.log('cwRunNow: nothing to run. Edit the body in Runner.gs, save, Run, then restore this no-op.');
 }

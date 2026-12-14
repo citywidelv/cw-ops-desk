@@ -3132,7 +3132,8 @@ function cwDigestInclude_(r) {
 // boxes. A plain, friendly reminder. Nothing open = no email. The notices log rows
 // are still marked sent and the night recap cutoff and crew check email still run,
 // so nothing piles up behind the scenes.
-var CW_OPEN_SKIP_TYPES = { night: 1, ticket: 1, workdone: 1 };
+// Dec 14 2026 (TJ): opportunity postings and vendor replies to them stay off the rollup.
+var CW_OPEN_SKIP_TYPES = { night: 1, ticket: 1, workdone: 1, posting: 1, response: 1 };
 var CW_OPEN_KIND = { posting: 'Posting on the vendor board', response: 'Vendor reply', supply: 'Supply report', shop: 'Vendor shop order',
   workreq: 'Client work request', review: 'Form to review', ovcheck: 'Ovation checklist to approve', ovreport: 'Ovation report or request',
   ovreported: 'Ovation item to pass to the property', ledger: 'Vendor ledger request' };
