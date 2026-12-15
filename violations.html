@@ -74,6 +74,13 @@ textarea{min-height:60px;resize:vertical;}
 <div id="app">
   <div class="warn" id="liveWarn" style="display:none;">Live sends are OFF. Every notice goes to tjroberts@gocitywide.com as a TEST until the Config tab of the CW Violation Notices sheet has live set to TRUE.</div>
 
+  <div class="card" id="nmReq" style="display:none;border-left:5px solid #C8102E;">
+    <h2>Night manager asked for this violation</h2>
+    <p class="sub" id="nmReqWho"></p>
+    <p id="nmReqNote" style="white-space:pre-wrap;margin:8px 0 0;"></p>
+    <p class="note">For you only. This note is not sent to the vendor. Check the findings that apply, add the details, and submit for Director approval.</p>
+  </div>
+
   <div class="card">
     <h2>Who is issuing</h2>
     <p class="sub">You are CC'd on the notice. Questions from the vendor route to the FSM and Director of Operations named below.</p>
@@ -219,7 +226,36 @@ function boot(){
     el('cbAmt').value=Number(r.config.chargeback_rate||25)*Number(r.config.chargeback_min_hours||2);
     el('market').onchange=function(){setDoo();buildIcList();};
     el('icSearch').oninput=pickIc;
+    prefillFromNm();
   }).catch(function(e){el('gateErr').textContent='Could not reach the server. '+e;el('gateErr').style.display='block';});
+}
+
+/* Dec 14 2026 (Robert Krause, approved by TJ): the "Write the violation" button on a night
+   manager alert opens this page with ?from=nm&account=&vendor=&market=&date=&nm=&note=.
+   Fill what we know. The FSM still checks the findings and submits for Director approval. */
+function prefillFromNm(){
+  var q=new URLSearchParams(location.search);
+  if(q.get('from')!=='nm')return;
+  var mk=String(q.get('market')||'');
+  if(/^(nnv|northern|reno)/i.test(mk)){el('market').value='Northern Nevada';}
+  else if(/^(lv|las)/i.test(mk)){el('market').value='Las Vegas';}
+  setDoo();buildIcList();
+  if(q.get('account'))el('account').value=q.get('account');
+  if(/^\d{4}-\d{2}-\d{2}$/.test(q.get('date')||''))el('idate').value=q.get('date');
+  var src=el('source');
+  for(var i=0;i<src.options.length;i++){if(/night manager/i.test(src.options[i].value)){src.selectedIndex=i;break;}}
+  var v=String(q.get('vendor')||'').trim().toLowerCase();
+  if(v){
+    var m=el('market').value==='Northern Nevada'?'NNV':'LV';
+    var mine=DATA.roster.filter(function(r){return r.market===m;});
+    var hit=mine.find(function(r){return String(r.dba||'').toLowerCase()===v;})||
+            mine.find(function(r){var d=String(r.dba||'').toLowerCase();return d&&(d.indexOf(v)>=0||v.indexOf(d)>=0);});
+    if(hit){el('icSearch').value=hit.dba+(hit.owner?' | '+hit.owner:'');pickIc();}
+    else{el('icSearch').value=q.get('vendor');el('icPicked').textContent='The night manager named "'+q.get('vendor')+'". Pick the matching IC from the list.';}
+  }
+  el('nmReqWho').textContent=(q.get('nm')?q.get('nm')+' asked':'Asked')+(q.get('date')?' on '+q.get('date'):'')+(q.get('account')?' for '+q.get('account'):'')+(q.get('vendor')?', vendor '+q.get('vendor'):'')+'.';
+  el('nmReqNote').textContent=q.get('note')||'';
+  el('nmReq').style.display='block';
 }
 
 function setDoo(){

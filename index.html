@@ -1781,7 +1781,20 @@ var lbl = it.type === "response" ? (/responses\.html/.test(it.link) ? "Open repl
 : it.type === "posting" ? "Open replies page" : it.type === "ticket" ? "Open the billing queue" : it.type === "night" ? "Open report" : (it.type === "workreq" || it.type === "workdone" || it.type === "review") ? "Open submission" : it.type === "supply" ? "Open report" : it.type === "shop" ? "Open order" : it.type === "ovcheck" ? "Open checklist in review queue" : it.type === "ovreport" ? "Open in review queue" : it.type === "ovreported" ? "Open the checklist" : it.type === "ledger" ? "Open the request" : "Open sheet";
 out.push('<a class="aact" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + AL_ICON.open + esc(lbl) + '</a>');
 }
+var vio = alVioLink(it);
+if(vio) out.push('<a class="aact red" href="' + esc(vio) + '">' + AL_ICON.warn + 'Write the violation</a>');
 return out;
+}
+/* Dec 14 2026 (Robert Krause, approved by TJ): a night manager can ask for a violation from the
+night inspection. It arrives as a night alert whose FSM follow up starts "VIOLATION REQUESTED
+(vendor: X)." This opens violations.html already filled with the building, vendor, market,
+date and the night manager's note. The FSM writes it and submits it for Director approval. */
+function alVioLink(it){
+if(it.type !== "night" || it.status) return "";
+var m = /FSM follow up: VIOLATION REQUESTED(?: \(vendor: ([^)]*)\))?\.\s*(.*?)(?: - (?:Building needs|Crew needs|Crew out of uniform|Background check needed|client complaint|standard not met|score )|$)/.exec(it.summary || "");
+if(!m) return "";
+var q = { from: "nm", account: it.about || "", vendor: m[1] || "", market: it.region || "", date: String(it.when || "").slice(0, 10), nm: it.from || "", note: (m[2] || "").slice(0, 600), ref: it.ref || "" };
+return "violations.html?" + Object.keys(q).filter(function(k){ return q[k]; }).map(function(k){ return k + "=" + encodeURIComponent(q[k]); }).join("&");
 }
 /* Status buttons (open) or the handled line with Undo (done). Same data-* contract alClick reads. */
 function alStatusBtns(it){
