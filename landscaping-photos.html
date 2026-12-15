@@ -244,6 +244,7 @@ function passFail(r){
   return !!bad;
 }
 function mb(n){ return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB"; }
+function wk(r){ var w = String(r.week_nice || ""); return /^Week of /.test(w) ? w : "Week of " + w; }
 function fsmName(k){ for(var i = 0; i < ROSTER.length; i++) if(ROSTER[i].key === k) return ROSTER[i].name; return k || ""; }
 function byName(){
   var k = lsGet(WHOKEY);
@@ -275,7 +276,7 @@ function drawList(){
   }
   $("rows").innerHTML = '<div class="rows">' + rows.map(function(r){
     var name = r.matched ? esc(r.account) : "Pick the account";
-    var meta = (r.matched ? "Week of " + esc(r.week_nice) + " &middot; " : esc(r.subjects && r.subjects[0] || "") + " &middot; ") +
+    var meta = (r.matched ? esc(wk(r)) + " &middot; " : esc(r.subjects && r.subjects[0] || "") + " &middot; ") +
       esc(r.vendor) + " &middot; " + r.visits + (r.visits === 1 ? " visit, " : " visits, ") + r.photos + " photos" +
       (r.matched ? " &middot; " + esc(fsmName(r.fsm) || "No FSM") : "") + (r.matched && !r.to ? " &middot; no contact yet" : "");
     var s = r.status ? '<span class="s sent">' + esc(r.status) + " by " + esc(r.status_by) + "</span>" : '<span class="s"><span class="go">Open</span></span>';
@@ -320,7 +321,7 @@ function drawMark(){
 function drawOne(){
   var r = ONE.recap;
   $("oTitle").textContent = r.matched ? r.account : "Landscaping photos to sort";
-  $("oSum").innerHTML = (r.matched ? "Week of <b>" + esc(r.week_nice) + "</b> &middot; FSM <b>" + esc(fsmName(r.fsm) || "none set") + "</b> &middot; " : "") +
+  $("oSum").innerHTML = (r.matched ? "Week of <b>" + esc(wk(r).replace(/^Week of /, "")) + "</b> &middot; FSM <b>" + esc(fsmName(r.fsm) || "none set") + "</b> &middot; " : "") +
     "From " + esc(r.vendor) + " &middot; " + r.visits + (r.visits === 1 ? " visit, " : " visits, ") + r.photos + " photos";
   $("pickBox").classList.toggle("hidden", !!r.matched);
   $("mailBox").classList.toggle("hidden", !r.matched);
