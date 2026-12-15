@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Landscaping Photos | CW Ops Hub</title>
+<!-- build 2026-12-15-landphoto
+Weekly landscaping photos. The landscapers email their visit photos to the Las Vegas before and after
+list. LandscapePhotos.gs (prefix lp_) reads that mail every hour, saves the photos to Drive, matches
+each email to an account and raises one alert per account per week for the account's FSM.
+This page is where the FSM opens that week's photos, picks the ones to send, and clicks
+"Open in my Outlook". The page builds an unsent email file (.eml with X-Unsent) holding only the
+picked photos, addressed to the account's contact, subject "Weekly landscaping photos". Nothing from
+the vendor's email goes in it. The FSM sends it from their own Outlook, so it counts as theirs.
+Kinds: lp_list, lp_get, lp_photos, lp_contact, lp_assign, lp_accounts, and alerts_set with key lp:...
+Deep link: ?key=<recap key> opens one recap (the alert link uses this).
+-->
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<style>
+:root{--red:#D22730;--red-dark:#B01F27;--black:#2D2A26;--grey:#636466;--light:#F5F5F5;--border:#E5E5E5;--line:#BDBBB8;
+--green:#2E7D32;--shadow:0 1px 3px rgba(45,42,38,.08),0 4px 14px rgba(45,42,38,.06)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Verdana,'Liberation Sans','DejaVu Sans',Geneva,Tahoma,sans-serif;color:var(--black);background:var(--light);font-size:15px;line-height:1.6;accent-color:var(--black);caret-color:var(--red)}
+::selection{background:rgba(210,39,48,.18);color:var(--black)}
+h1,h2,h3{text-wrap:balance}
+.lede,.hint{text-wrap:pretty}
+a{text-underline-offset:3px}
+.hidden{display:none!important}
+.head{background:#FFFFFF;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+.head .bar{max-width:1040px;margin:0 auto;padding:0 20px;height:60px;display:flex;align-items:center;gap:16px}
+.head img{height:36px;width:auto;flex:none}
+.head .t{font-size:12px;font-weight:700;color:var(--grey);border-left:2px solid var(--border);padding-left:16px;white-space:nowrap}
+.head a.back{margin-left:auto;font-size:13px;font-weight:700;color:var(--black);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:0 12px;min-height:44px;display:inline-flex;align-items:center;background:#FFFFFF;white-space:nowrap}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 20px 120px}
+h1{font-size:28px;line-height:1.25}
+.lede{font-size:15px;color:var(--grey);margin-top:8px;max-width:720px}
+.gatebox{background:#FFFFFF;border:1px solid var(--border);border-radius:11px;padding:20px;max-width:420px}
+.tools{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;margin-top:20px}
+label.l,.tools label{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+select,input[type=text],input[type=search]{font-family:inherit;font-size:16px;color:var(--black);background:#FFFFFF;border:1.5px solid var(--line);border-radius:6px;padding:0 12px;min-height:44px}
+select{min-width:200px}
+input[type=text],input[type=search]{width:100%}
+input:focus,select:focus{border-color:var(--black);outline:none}
+.seg{display:flex;gap:8px}
+.seg button{font-family:inherit;font-size:13px;font-weight:700;color:var(--black);background:#FFFFFF;border:1.5px solid var(--line);border-radius:18px;min-height:44px;padding:0 16px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--black);border-color:var(--black);color:#FFFFFF}
+.msg{font-size:13px;font-weight:700;margin-top:16px;min-height:20px}
+.msg.err{color:var(--red)}
+.empty{background:#FFFFFF;border:1px dashed var(--line);border-radius:11px;padding:28px 20px;text-align:center;color:var(--grey);margin-top:16px}
+.empty b{display:block;color:var(--black);font-size:17px}
+
+/* list of recaps */
+.rows{margin-top:16px;background:#FFFFFF;border:1px solid var(--border);border-radius:11px;box-shadow:var(--shadow);overflow:hidden}
+.row{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;padding:16px 20px;border-top:1px solid var(--border);text-decoration:none;color:inherit}
+.row:first-child{border-top:none}
+.row .a{font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.row .a.un{color:var(--red)}
+.row .m{font-size:13px;color:var(--grey);grid-column:1;font-variant-numeric:tabular-nums}
+.row .s{grid-column:2;grid-row:1 / span 2;font-size:13px;font-weight:700;text-align:right;white-space:nowrap}
+.row .s.sent{color:var(--green)}
+.row .s .go{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:var(--red);color:#FFFFFF}
+.row.done .a{color:var(--grey)}
+
+/* one recap */
+.crumb{font-size:13px;font-weight:700;margin-bottom:12px}
+.crumb a{color:var(--black)}
+.sum{font-size:13px;color:var(--grey);margin-top:4px}
+.sum b{color:var(--black)}
+.panel{background:#FFFFFF;border:1px solid var(--border);border-radius:11px;box-shadow:var(--shadow);padding:20px;margin-top:20px}
+.panel h2{font-size:17px;line-height:1.3}
+.panel .hint{font-size:13px;color:var(--grey);margin-top:4px}
+.pick{border-color:var(--red)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.grid2 .full{grid-column:1 / -1}
+.subj{font-size:16px;font-weight:700;min-height:44px;display:flex;align-items:center;padding:0 12px;background:var(--light);border-radius:6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:8px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--black)}
+.res{margin-top:8px}
+.res button{display:block;width:100%;text-align:left;font-family:inherit;font-size:15px;background:#FFFFFF;border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-top:8px;cursor:pointer;color:var(--black)}
+.res button small{display:block;color:var(--grey);font-size:12px}
+.visit{margin-top:24px}
+.visit .vh{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px}
+.visit .vh h3{font-size:15px}
+.visit .vh span{font-size:13px;color:var(--grey)}
+.visit .vh button{margin-left:auto;font-family:inherit;font-size:13px;font-weight:700;background:none;border:none;text-decoration:underline;color:var(--black);min-height:44px;cursor:pointer}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:8px}
+.ph{position:relative;display:block;border-radius:8px;overflow:hidden;background:var(--border);aspect-ratio:4/3;cursor:pointer;border:3px solid transparent;transition:border-color .18s cubic-bezier(.16,1,.3,1)}
+.ph img,.ph .tick{transition:opacity .18s cubic-bezier(.16,1,.3,1),background-color .18s cubic-bezier(.16,1,.3,1)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .noimg{display:flex;align-items:center;justify-content:center;height:100%;font-size:12px;color:var(--grey);padding:8px;text-align:center}
+.ph input{position:absolute;opacity:0;pointer-events:none}
+.ph .tick{position:absolute;top:8px;left:8px;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.92);border:2px solid var(--line);display:flex;align-items:center;justify-content:center}
+.ph .tick svg{width:16px;height:16px;opacity:0}
+.ph.on{border-color:var(--black)}
+.ph.on .tick{background:var(--black);border-color:var(--black)}
+.ph.on .tick svg{opacity:1}
+.ph:not(.on) img{opacity:.55}
+.ph input:focus-visible + .tick{box-shadow:0 0 0 3px rgba(210,39,48,.45)}
+
+/* bottom bar */
+.dock{position:fixed;left:0;right:0;bottom:0;background:#FFFFFF;border-top:1px solid var(--border);box-shadow:0 -4px 14px rgba(45,42,38,.08);z-index:20}
+.dock .in{max-width:1040px;margin:0 auto;padding:12px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.dock .count{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.dock .count small{display:block;font-weight:400;color:var(--grey);font-size:12px}
+.dock .count.warn small{color:var(--red);font-weight:700}
+.dock .sp{flex:1}
+.btn{font-family:inherit;font-size:15px;font-weight:700;color:var(--black);background:#FFFFFF;border:1.5px solid var(--line);border-radius:6px;min-height:48px;padding:0 20px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn.main{background:var(--red);border-color:var(--red);color:#FFFFFF}
+.btn.small{font-size:13px;min-height:44px;padding:0 14px}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.btn svg{width:20px;height:20px}
+.more{font-family:inherit;font-size:13px;font-weight:700;background:none;border:none;text-decoration:underline;color:var(--black);min-height:44px;cursor:pointer}
+.done{font-size:13px;font-weight:700;color:var(--green);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.done button{font-family:inherit;font-size:13px;font-weight:700;background:none;border:none;text-decoration:underline;color:var(--black);min-height:44px;cursor:pointer}
+.after{background:#FFFFFF;border:1px solid var(--black);border-radius:11px;padding:16px 20px;margin-top:20px;font-size:14px}
+.after ol{margin:8px 0 0 20px}
+.alt{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.foot{text-align:center;font-size:12px;color:var(--grey);padding:24px}
+@media(hover:hover){
+.head a.back:hover,.btn:hover,.seg button:hover,.res button:hover{border-color:var(--black)}
+.btn.main:hover{background:var(--red-dark);border-color:var(--red-dark)}
+.row:hover{background:#FAFAFA}
+}
+@media(prefers-reduced-motion:reduce){.ph,.ph img,.ph .tick{transition:none}}
+@media(max-width:640px){
+.head .t{display:none}
+h1{font-size:21px}
+.grid2{grid-template-columns:1fr}
+.tools>div{width:100%}
+select{width:100%}
+.photos{grid-template-columns:repeat(2,1fr)}
+.dock .in{padding:10px 16px}
+.dock .btn.main{flex:1;justify-content:center}
+.row{grid-template-columns:1fr}
+.row .s{grid-column:1;grid-row:auto;text-align:left}
+}
+</style>
+<link rel="stylesheet" href="https://citywidelv.github.io/cw-base.css">
+</head>
+<body>
+<header class="head"><div class="bar">
+  <img src="https://emailer.emfluence.com/clients/citywide/uploadedfiles/signature_logo.png" alt="City Wide Facility Solutions">
+  <span class="t">Landscaping Photos</span>
+  <a class="back" href="index.html">&larr; Ops Hub</a>
+</div></header>
+
+<div class="wrap">
+<div id="gate" class="gatebox hidden"><b>Team passcode</b><p>Loading...</p></div>
+
+<!-- LIST -->
+<div id="listView" class="hidden">
+<h1>Weekly Landscaping Photos</h1>
+<p class="lede">Photos the landscapers sent this week, one line per account. Open one, pick the photos, and click Open in my Outlook. The email opens ready to send, with only the photos.</p>
+<div class="tools">
+  <div><label for="who">You are</label><select id="who"><option value="">Choose your name</option></select></div>
+  <div><label for="fsmF">Account FSM</label><select id="fsmF"><option value="">Everyone</option></select></div>
+  <div><label id="showLab">Show</label><div class="seg" role="group" aria-labelledby="showLab">
+    <button type="button" data-show="open" aria-pressed="true">To send</button>
+    <button type="button" data-show="all" aria-pressed="false">Everything</button></div></div>
+</div>
+<div class="msg" id="msg" role="status">Loading the photos...</div>
+<div id="rows"></div>
+</div>
+
+<!-- ONE RECAP -->
+<div id="oneView" class="hidden">
+<div class="crumb"><a href="landscaping-photos.html" id="backList">&larr; All accounts</a></div>
+<h1 id="oTitle">Loading...</h1>
+<p class="sum" id="oSum"></p>
+<div class="msg" id="oMsg" role="status"></div>
+
+<div class="panel pick hidden" id="pickBox">
+  <h2>Which account is this?</h2>
+  <p class="hint" id="pickHint">The hub could not tell from the email. Pick it once and the hub remembers this landscaper and address next time.</p>
+  <div style="margin-top:12px"><label class="l" for="acctQ">Account name or street</label><input type="search" id="acctQ" autocomplete="off" placeholder="Start typing"></div>
+  <div class="res" id="acctRes"></div>
+</div>
+
+<div class="panel" id="mailBox">
+  <h2>The email</h2>
+  <p class="hint">This is who it goes to. Fix it once and the hub keeps it for this account.</p>
+  <div class="grid2">
+    <div><label class="l" for="to">To</label><input type="text" id="to" autocomplete="off" inputmode="email" placeholder="Client contact email"></div>
+    <div><label class="l" for="cc">CC</label><input type="text" id="cc" autocomplete="off" inputmode="email" placeholder="Optional"></div>
+    <div class="full"><label class="l">Subject</label><div class="subj" id="subj">Weekly landscaping photos</div></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="saveC" checked> Save these as this account's contacts</label>
+</div>
+
+<div class="after hidden" id="after" role="status">
+  <b>Your email file is downloaded.</b>
+  <ol>
+    <li>Open it from your downloads. It opens in Outlook as a draft with the photos attached.</li>
+    <li>Look it over, add a line if you want, and click Send.</li>
+    <li>Come back and click <b>Mark sent</b> below.</li>
+  </ol>
+  <p style="margin-top:8px;font-size:13px;color:var(--grey)">If it opened as a plain message you cannot send, use Outlook on the web instead:</p>
+  <div class="alt">
+    <a class="btn small" id="owa" href="#" target="_blank" rel="noopener">New email in Outlook on the web</a>
+    <button class="btn small" type="button" id="dlPhotos">Download the photos</button>
+  </div>
+</div>
+
+<div id="visits"></div>
+</div>
+</div>
+
+<div class="dock hidden" id="dock"><div class="in">
+  <div class="count" id="count">0 photos picked<small>&nbsp;</small></div>
+  <span class="sp"></span>
+  <span id="markArea"></span>
+  <button class="btn main" type="button" id="openBtn" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+    Open in my Outlook</button>
+</div></div>
+
+<div class="foot">City Wide Facility Solutions &middot; GoCityWide.com &middot; Internal use only</div>
+
+<script src="https://citywidelv.github.io/cw-ops-desk/cw-auth.js"></script>
+<script>
+var WEBHOOK = "https://script.google.com/macros/s/AKfycbzfNnrpidCbWB1DeUNgXvRhDFMQgApfpn-3C9GU45wMEHcJpWFl8ZQVo6PUBSRfEVfRdg/exec";
+var WHOKEY = "cwAlertsWho";      // the same "You are" the hub home uses
+var MAX_MB = 20;                 // most mailboxes refuse much over this once the photos are encoded
+var BATCH = 6;                   // photos per lp_photos call
+var PASS = "", LIST = null, ONE = null, SHOW = "open", KEY = "", PICKED = {}, ROSTER = [];
+var TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function lsGet(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function post(body, cb){
+  body.passcode = PASS;
+  fetch(WEBHOOK, { method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify(body) })
+    .then(function(r){ return r.json(); }).then(cb).catch(function(){ cb(null); });
+}
+function say(id, m, err){ var e = $(id); e.textContent = m || ""; e.className = "msg" + (err ? " err" : ""); }
+function passFail(r){
+  var bad = r && r.error && (window.CWAuth && CWAuth.isPassError ? CWAuth.isPassError(r.error) : /passcode/i.test(r.error));
+  if(bad){ CWAuth.locked("ops", r.error); }
+  return !!bad;
+}
+function mb(n){ return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB"; }
+function fsmName(k){ for(var i = 0; i < ROSTER.length; i++) if(ROSTER[i].key === k) return ROSTER[i].name; return k || ""; }
+function byName(){
+  var k = lsGet(WHOKEY);
+  for(var i = 0; i < ROSTER.length; i++) if(ROSTER[i].key === k) return ROSTER[i].name;
+  return k === "other" ? "Someone else" : "";
+}
+function fill(sel, list, first, keep){
+  var html = '<option value="">' + first + "</option>";
+  list.forEach(function(f){ html += '<option value="' + esc(f.key) + '">' + esc(f.name) + "</option>"; });
+  sel.innerHTML = html; sel.value = keep || ""; if(sel.value !== (keep || "")) sel.value = "";
+}
+
+/* ---------------- list ---------------- */
+function drawList(){
+  if(!LIST) return;
+  var fsm = $("fsmF").value;
+  var rows = LIST.recaps.filter(function(r){
+    if(fsm && r.fsm !== fsm && r.matched) return false;     // unmatched show for everyone
+    return SHOW === "all" || !r.status;
+  });
+  rows.sort(function(a, b){
+    return (a.matched === b.matched ? 0 : a.matched ? 1 : -1) || (a.status ? 1 : 0) - (b.status ? 1 : 0) || (b.when || "").localeCompare(a.when || "");
+  });
+  var open = LIST.recaps.filter(function(r){ return !r.status && (!fsm || r.fsm === fsm || !r.matched); }).length;
+  say("msg", open === 0 ? "Nothing waiting to send." : open + (open === 1 ? " account waiting on photos." : " accounts waiting on photos."));
+  if(!rows.length){
+    $("rows").innerHTML = '<div class="empty"><b>All caught up.</b>' + (SHOW === "open" ? "Every recap has been sent. Choose Everything to see them." : "No landscaping photos have come in yet.") + "</div>";
+    return;
+  }
+  $("rows").innerHTML = '<div class="rows">' + rows.map(function(r){
+    var name = r.matched ? esc(r.account) : "Pick the account";
+    var meta = (r.matched ? "Week of " + esc(r.week_nice) + " &middot; " : esc(r.subjects && r.subjects[0] || "") + " &middot; ") +
+      esc(r.vendor) + " &middot; " + r.visits + (r.visits === 1 ? " visit, " : " visits, ") + r.photos + " photos" +
+      (r.matched ? " &middot; " + esc(fsmName(r.fsm) || "No FSM") : "") + (r.matched && !r.to ? " &middot; no contact yet" : "");
+    var s = r.status ? '<span class="s sent">' + esc(r.status) + " by " + esc(r.status_by) + "</span>" : '<span class="s"><span class="go">Open</span></span>';
+    return '<a class="row' + (r.status ? " done" : "") + '" href="?key=' + encodeURIComponent(r.key) + '"><span class="a' + (r.matched ? "" : " un") + '">' + name + '</span><span class="m">' + meta + "</span>" + s + "</a>";
+  }).join("") + "</div>";
+}
+function loadList(){
+  $("listView").classList.remove("hidden");
+  post({ kind:"lp_list" }, function(r){
+    if(!r){ say("msg", "Could not reach the server. Reload to try again.", true); return; }
+    if(passFail(r)) return;
+    if(!r.ok){ say("msg", r.error || "Could not load the photos.", true); return; }
+    LIST = r; ROSTER = r.roster || [];
+    var me = lsGet(WHOKEY);
+    fill($("who"), ROSTER.concat([{key:"other", name:"Someone else"}]), "Choose your name", me);
+    fill($("fsmF"), ROSTER, "Everyone", me && me !== "other" ? me : "");
+    drawList();
+  });
+}
+
+/* ---------------- one recap ---------------- */
+function photoList(){
+  var out = [];
+  (ONE ? ONE.visits : []).forEach(function(v){ v.photos.forEach(function(p){ out.push(p); }); });
+  return out;
+}
+function tally(){
+  var n = 0, bytes = 0;
+  photoList().forEach(function(p){ if(PICKED[p.id]){ n++; bytes += p.size || 0; } });
+  var big = bytes * 1.37 > MAX_MB * 1048576;
+  var c = $("count");
+  c.className = "count" + (big ? " warn" : "");
+  c.innerHTML = n + (n === 1 ? " photo" : " photos") + " picked<small>" + (n ? (big ? "Too big for one email. Pick fewer photos." : "About " + mb(bytes * 1.37) + " in the email") : "Tap a photo to pick it") + "</small>";
+  $("openBtn").disabled = !n || big || !ONE || !ONE.recap.matched;
+}
+function drawMark(){
+  var r = ONE.recap;
+  $("markArea").innerHTML = r.status
+    ? '<span class="done">' + esc(r.status) + " by " + esc(r.status_by || "someone") + ' <button type="button" data-mark="">Undo</button></span>'
+    : '<button class="btn small" type="button" data-mark="Sent">Mark sent</button> <button class="more" type="button" data-mark="Not needed">Not needed</button>';
+}
+function drawOne(){
+  var r = ONE.recap;
+  $("oTitle").textContent = r.matched ? r.account : "Landscaping photos to sort";
+  $("oSum").innerHTML = (r.matched ? "Week of <b>" + esc(r.week_nice) + "</b> &middot; FSM <b>" + esc(fsmName(r.fsm) || "none set") + "</b> &middot; " : "") +
+    "From " + esc(r.vendor) + " &middot; " + r.visits + (r.visits === 1 ? " visit, " : " visits, ") + r.photos + " photos";
+  $("pickBox").classList.toggle("hidden", !!r.matched);
+  $("mailBox").classList.toggle("hidden", !r.matched);
+  $("to").value = ONE.contact.to || "";
+  $("cc").value = ONE.contact.cc || "";
+  $("subj").textContent = ONE.subject || "Weekly landscaping photos";
+  $("visits").innerHTML = ONE.visits.map(function(v, vi){
+    return '<div class="visit"><div class="vh"><h3>' + esc(v.visit_nice || v.received_nice) + "</h3><span>" + esc(v.vendor) + " &middot; " + v.photos.length + ' photos</span>' +
+      (v.photos.length ? '<button type="button" data-visit="' + vi + '">Pick none</button>' : "") + '</div><div class="photos">' +
+      v.photos.map(function(p){
+        var on = !!PICKED[p.id];
+        return '<label class="ph' + (on ? " on" : "") + '" data-id="' + esc(p.id) + '">' +
+          (p.thumb ? '<img src="' + esc(p.thumb) + '" alt="' + esc(p.name) + '" loading="lazy">' : '<span class="noimg">' + esc(p.name) + "</span>") +
+          '<input type="checkbox"' + (on ? " checked" : "") + ' aria-label="Pick ' + esc(p.name) + '"><span class="tick">' + TICK + "</span></label>";
+      }).join("") + "</div></div>";
+  }).join("");
+  syncVisitButtons();
+  drawMark(); tally();
+  $("dock").classList.remove("hidden");
+}
+function syncVisitButtons(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-visit]"), function(b){
+    var v = ONE.visits[Number(b.getAttribute("data-visit"))];
+    var any = v.photos.some(function(p){ return PICKED[p.id]; });
+    b.textContent = any ? "Pick none" : "Pick all";
+  });
+}
+function loadOne(){
+  $("oneView").classList.remove("hidden");
+  say("oMsg", "Loading the photos. This can take a few seconds.");
+  post({ kind:"lp_get", key:KEY }, function(r){
+    if(!r){ say("oMsg", "Could not reach the server. Reload to try again.", true); return; }
+    if(passFail(r)) return;
+    if(!r.ok){ say("oMsg", r.error || "Could not load this recap.", true); $("oTitle").textContent = "Not found"; return; }
+    ONE = r; PICKED = {};
+    photoList().forEach(function(p){ PICKED[p.id] = true; });   // all picked to start; tap to drop
+    say("oMsg", "");
+    if(!ROSTER.length) post({ kind:"lp_list", days:1 }, function(x){ if(x && x.ok){ ROSTER = x.roster || []; drawOne(); } });
+    drawOne();
+  });
+}
+
+/* ---------------- building the email ---------------- */
+function b64wrap(s){ return s.replace(/.{1,76}/g, "$&\r\n"); }
+function hdr(s){ return /^[\x20-\x7E]*$/.test(s) ? s : "=?UTF-8?B?" + btoa(unescape(encodeURIComponent(s))) + "?="; }
+function safeName(s){ return String(s || "photo.jpg").replace(/[\r\n"\\]/g, "").slice(0, 120); }
+function addrs(s){ return String(s || "").split(/[;,\s]+/).filter(function(x){ return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(x); }); }
+function buildEml(photos){
+  var b = "----=_CW_" + Date.now().toString(36);
+  var to = addrs($("to").value), cc = addrs($("cc").value);
+  var L = [];
+  L.push("X-Unsent: 1");
+  if(to.length) L.push("To: " + to.join(", "));
+  if(cc.length) L.push("Cc: " + cc.join(", "));
+  L.push("Subject: " + hdr(ONE.subject || "Weekly landscaping photos"));
+  L.push("MIME-Version: 1.0");
+  L.push('Content-Type: multipart/mixed; boundary="' + b + '"');
+  L.push("");
+  L.push("--" + b);
+  L.push("Content-Type: text/html; charset=utf-8");
+  L.push("Content-Transfer-Encoding: 7bit");
+  L.push("");
+  L.push("<html><body><p>&nbsp;</p></body></html>");
+  photos.forEach(function(p){
+    var n = safeName(p.name);
+    L.push("--" + b);
+    L.push('Content-Type: ' + (p.type || "image/jpeg") + '; name="' + n + '"');
+    L.push("Content-Transfer-Encoding: base64");
+    L.push('Content-Disposition: attachment; filename="' + n + '"');
+    L.push("");
+    L.push(b64wrap(p.data));
+  });
+  L.push("--" + b + "--");
+  L.push("");
+  return L.join("\r\n");
+}
+function fetchPhotos(ids, done, fail){
+  var out = [], i = 0;
+  (function next(){
+    if(i >= ids.length){ done(out); return; }
+    var chunk = ids.slice(i, i + BATCH);
+    say("oMsg", "Getting the photos, " + Math.min(i + chunk.length, ids.length) + " of " + ids.length + "...");
+    post({ kind:"lp_photos", ids:chunk }, function(r){
+      if(!r || !r.ok){ if(r && passFail(r)) return; fail((r && r.error) || "Could not get the photos. Try again."); return; }
+      out = out.concat(r.photos || []); i += BATCH; next();
+    });
+  })();
+}
+function saveFile(blob, name){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+function fileStem(){ return ("Weekly landscaping photos - " + (ONE.recap.account || "account")).replace(/[\\\/:*?"<>|]+/g, " ").slice(0, 90); }
+function saveContact(){
+  if(!$("saveC").checked || !ONE.recap.crm_id) return;
+  var to = addrs($("to").value).join("; "), cc = addrs($("cc").value).join("; ");
+  if(to === (ONE.contact.to || "") && cc === (ONE.contact.cc || "")) return;
+  post({ kind:"lp_contact", crm_id:ONE.recap.crm_id, account:ONE.recap.account, to:to, cc:cc, by:byName() || "Unknown" }, function(r){
+    if(r && r.ok){ ONE.contact = r.contact; }
+  });
+}
+function owaLink(){
+  var to = addrs($("to").value).join(";"), cc = addrs($("cc").value).join(";");
+  return "https://outlook.office.com/mail/deeplink/compose?to=" + encodeURIComponent(to) + (cc ? "&cc=" + encodeURIComponent(cc) : "") +
+    "&subject=" + encodeURIComponent(ONE.subject || "Weekly landscaping photos");
+}
+function pickedIds(){ return photoList().filter(function(p){ return PICKED[p.id]; }).map(function(p){ return p.id; }); }
+
+$("openBtn").addEventListener("click", function(){
+  var ids = pickedIds();
+  if(!ids.length) return;
+  if(!addrs($("to").value).length && !confirm("There is no To address yet. Open the email anyway and add it in Outlook?")) { $("to").focus(); return; }
+  var btn = this; btn.disabled = true;
+  saveContact();
+  fetchPhotos(ids, function(photos){
+    var eml = buildEml(photos);
+    saveFile(new Blob([eml], { type:"message/rfc822" }), fileStem() + ".eml");
+    say("oMsg", "");
+    $("owa").href = owaLink();
+    $("after").classList.remove("hidden");
+    try{ $("after").scrollIntoView({ block:"center" }); }catch(e){}
+    btn.disabled = false; tally();
+  }, function(err){ say("oMsg", err, true); btn.disabled = false; });
+});
+
+$("dlPhotos").addEventListener("click", function(){
+  var ids = pickedIds(), btn = this;
+  btn.disabled = true;
+  fetchPhotos(ids, function(photos){
+    photos.forEach(function(p, i){
+      setTimeout(function(){
+        var bin = atob(p.data), arr = new Uint8Array(bin.length);
+        for(var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+        saveFile(new Blob([arr], { type:p.type || "image/jpeg" }), safeName(p.name));
+      }, i * 350);
+    });
+    say("oMsg", photos.length + " photos downloaded. Attach them to the Outlook on the web email.");
+    btn.disabled = false;
+  }, function(err){ say("oMsg", err, true); btn.disabled = false; });
+});
+
+$("visits").addEventListener("click", function(ev){
+  var vb = ev.target.closest && ev.target.closest("[data-visit]");
+  if(vb){
+    var v = ONE.visits[Number(vb.getAttribute("data-visit"))];
+    var any = v.photos.some(function(p){ return PICKED[p.id]; });
+    v.photos.forEach(function(p){ PICKED[p.id] = !any; });
+    drawOne(); return;
+  }
+});
+$("visits").addEventListener("change", function(ev){
+  var lab = ev.target.closest && ev.target.closest(".ph");
+  if(!lab) return;
+  var id = lab.getAttribute("data-id");
+  PICKED[id] = ev.target.checked;
+  lab.classList.toggle("on", ev.target.checked);
+  syncVisitButtons(); tally();
+});
+
+$("markArea").addEventListener("click", function(ev){
+  var b = ev.target.closest && ev.target.closest("[data-mark]");
+  if(!b) return;
+  var by = byName();
+  if(!by){ say("oMsg", "Go back to All accounts and choose your name under You are first, so the team knows who sent it.", true); return; }
+  var status = b.getAttribute("data-mark");
+  b.disabled = true;
+  post({ kind:"alerts_set", keys:[ONE.recap.key], status:status, by:by }, function(r){
+    b.disabled = false;
+    if(!r){ say("oMsg", "Could not reach the server. Try again.", true); return; }
+    if(passFail(r)) return;
+    if(!r.ok || !r.saved || !r.saved.length){ say("oMsg", (r && r.error) || "That did not save. Try again.", true); return; }
+    ONE.recap.status = r.saved[0].status || ""; ONE.recap.status_by = r.saved[0].by || "";
+    say("oMsg", ONE.recap.status ? "Marked " + ONE.recap.status.toLowerCase() + ". It is off the alerts list." : "Back on the list.");
+    drawMark();
+  });
+});
+
+/* account picker for photos the hub could not match */
+var qT = null;
+$("acctQ").addEventListener("input", function(){
+  clearTimeout(qT);
+  var q = this.value.trim();
+  if(q.length < 2){ $("acctRes").innerHTML = ""; return; }
+  qT = setTimeout(function(){
+    post({ kind:"lp_accounts", q:q }, function(r){
+      if(!r || !r.ok){ $("acctRes").innerHTML = ""; return; }
+      $("acctRes").innerHTML = r.accounts.length ? r.accounts.map(function(a){
+        return '<button type="button" data-acct="' + esc(a.id) + '">' + esc(a.name) + "<small>" + esc(a.addr) + (a.fsm ? " &middot; " + esc(a.fsm) : "") + "</small></button>";
+      }).join("") : '<p class="hint">No Las Vegas account matches. Try the street name.</p>';
+    });
+  }, 300);
+});
+$("acctRes").addEventListener("click", function(ev){
+  var b = ev.target.closest && ev.target.closest("[data-acct]");
+  if(!b) return;
+  b.disabled = true;
+  post({ kind:"lp_assign", crm_id:b.getAttribute("data-acct"), msg_ids:ONE.recap.msg_ids, by:byName() || "Unknown" }, function(r){
+    if(!r || !r.ok){ b.disabled = false; say("oMsg", (r && r.error) || "That did not save. Try again.", true); return; }
+    say("oMsg", "Saved to " + r.account + ". Opening the recap...");
+    location.href = "landscaping-photos.html";   // the recap key changes once it has an account
+  });
+});
+
+/* list controls */
+$("who").addEventListener("change", function(){ lsSet(WHOKEY, $("who").value); if($("who").value && $("who").value !== "other"){ $("fsmF").value = $("who").value; drawList(); } });
+$("fsmF").addEventListener("change", drawList);
+Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(b){
+  b.addEventListener("click", function(){
+    SHOW = b.getAttribute("data-show");
+    Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(x){ x.setAttribute("aria-pressed", String(x === b)); });
+    drawList();
+  });
+});
+
+(function(){
+  var p = CWAuth.require({ hub:"ops" });
+  if(!p) return;
+  PASS = p;
+  var m = location.search.match(/[?&]key=([^&]*)/);
+  if(m){ try{ KEY = decodeURIComponent(m[1]); }catch(e){} }
+  if(KEY) loadOne(); else loadList();
+})();
+</script>
+</body>
+</html>
