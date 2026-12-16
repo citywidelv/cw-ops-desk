@@ -76,6 +76,8 @@ input:focus,select:focus{border-color:var(--black);outline:none}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
 .grid2 .full{grid-column:1 / -1}
 .subj{font-size:16px;font-weight:700;min-height:44px;display:flex;align-items:center;padding:0 12px;background:var(--light);border-radius:6px}
+.subj.fixed{font-size:15px;gap:8px;flex-wrap:wrap}.subj.fixed small{font-weight:400;color:var(--grey)}
+.l .opt{font-weight:400;color:var(--grey)}
 .chk{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:8px;cursor:pointer}
 .chk input{width:20px;height:20px;accent-color:var(--black)}
 .res{margin-top:8px}
@@ -184,7 +186,8 @@ select{width:100%}
   <p class="hint">This is who it goes to. Fix it once and the hub keeps it for this account.</p>
   <div class="grid2">
     <div><label class="l" for="to">To</label><input type="text" id="to" autocomplete="off" inputmode="email" placeholder="Client contact email"></div>
-    <div><label class="l" for="cc">CC</label><input type="text" id="cc" autocomplete="off" inputmode="email" placeholder="Optional"></div>
+    <div><label class="l" for="cc">CC <span class="opt">(optional)</span></label><input type="text" id="cc" autocomplete="off" inputmode="email" placeholder="Anyone else"></div>
+    <div class="full"><label class="l">Always copied</label><div class="subj fixed">Robert Krause, Director of Operations <small>rkrause@gocitywide.com</small></div></div>
     <div class="full"><label class="l">Subject</label><div class="subj" id="subj">Weekly landscaping photos</div></div>
   </div>
   <label class="chk"><input type="checkbox" id="saveC" checked> Save these as this account's contacts</label>
@@ -224,6 +227,7 @@ select{width:100%}
 var WEBHOOK = "https://script.google.com/macros/s/AKfycbzfNnrpidCbWB1DeUNgXvRhDFMQgApfpn-3C9GU45wMEHcJpWFl8ZQVo6PUBSRfEVfRdg/exec";
 var WHOKEY = "cwAlertsWho";      // the same "You are" the hub home uses
 var MAX_MB = 20;                 // most mailboxes refuse much over this once the photos are encoded
+var ALWAYS_CC = ["rkrause@gocitywide.com"];   // Robert (Director of Operations) is copied on every photo email (Robert, 2026-12-16)
 var BATCH = 6;                   // photos per lp_photos call
 var PASS = "", LIST = null, ONE = null, SHOW = "open", KEY = "", PICKED = {}, ROSTER = [];
 var TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
@@ -368,10 +372,12 @@ function loadOne(){
 function b64wrap(s){ return s.replace(/.{1,76}/g, "$&\r\n"); }
 function hdr(s){ return /^[\x20-\x7E]*$/.test(s) ? s : "=?UTF-8?B?" + btoa(unescape(encodeURIComponent(s))) + "?="; }
 function safeName(s){ return String(s || "photo.jpg").replace(/[\r\n"\\]/g, "").slice(0, 120); }
+function optCc(){ return addrs($("cc").value).filter(function(x){ return ALWAYS_CC.indexOf(x.toLowerCase()) < 0; }); }
+function allCc(){ var o = optCc(); return ALWAYS_CC.concat(o); }
 function addrs(s){ return String(s || "").split(/[;,\s]+/).filter(function(x){ return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(x); }); }
 function buildEml(photos){
   var b = "----=_CW_" + Date.now().toString(36);
-  var to = addrs($("to").value), cc = addrs($("cc").value);
+  var to = addrs($("to").value), cc = allCc();
   var L = [];
   L.push("X-Unsent: 1");
   if(to.length) L.push("To: " + to.join(", "));
@@ -419,14 +425,14 @@ function saveFile(blob, name){
 function fileStem(){ return ("Weekly landscaping photos - " + (ONE.recap.account || "account")).replace(/[\\\/:*?"<>|]+/g, " ").slice(0, 90); }
 function saveContact(){
   if(!$("saveC").checked || !ONE.recap.crm_id) return;
-  var to = addrs($("to").value).join("; "), cc = addrs($("cc").value).join("; ");
+  var to = addrs($("to").value).join("; "), cc = optCc().join("; ");
   if(to === (ONE.contact.to || "") && cc === (ONE.contact.cc || "")) return;
   post({ kind:"lp_contact", crm_id:ONE.recap.crm_id, account:ONE.recap.account, to:to, cc:cc, by:byName() || "Unknown" }, function(r){
     if(r && r.ok){ ONE.contact = r.contact; }
   });
 }
 function owaLink(){
-  var to = addrs($("to").value).join(";"), cc = addrs($("cc").value).join(";");
+  var to = addrs($("to").value).join(";"), cc = allCc().join(";");
   return "https://outlook.office.com/mail/deeplink/compose?to=" + encodeURIComponent(to) + (cc ? "&cc=" + encodeURIComponent(cc) : "") +
     "&subject=" + encodeURIComponent(ONE.subject || "Weekly landscaping photos");
 }
