@@ -14,6 +14,8 @@ This page is where the FSM opens that week's photos, picks the ones to send, and
 picked photos, addressed to the account's contact, subject "Weekly landscaping photos". Nothing from
 the vendor's email goes in it. The FSM sends it from their own Outlook, so it counts as theirs.
 Kinds: lp_list, lp_get, lp_photos, lp_contact, lp_assign, lp_accounts, and alerts_set with key lp:...
+2026-12-16 (Robert): the client's JS Decision Maker from CRM (lp_get primary, CRM Contacts tab, loaded with
+lp_crm_load) shows as a tick box above To, ticked unless the FSM saved someone else. To becomes "Someone else".
 Deep link: ?key=<recap key> opens one recap (the alert link uses this).
 -->
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -80,6 +82,9 @@ input:focus,select:focus{border-color:var(--black);outline:none}
 .l .opt{font-weight:400;color:var(--grey)}
 .chk{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:8px;cursor:pointer}
 .chk input{width:20px;height:20px;accent-color:var(--black)}
+.chk.pri{margin-top:0;align-items:flex-start;font-size:15px;line-height:1.4}
+.chk.pri input{flex:none;margin-top:1px}
+.chk.pri small{display:block;color:var(--grey,#636466);font-size:13px}
 .res{margin-top:8px}
 .res button{display:block;width:100%;text-align:left;font-family:inherit;font-size:15px;background:#FFFFFF;border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-top:8px;cursor:pointer;color:var(--black)}
 .res button small{display:block;color:var(--grey);font-size:12px}
@@ -185,7 +190,8 @@ select{width:100%}
   <h2>The email</h2>
   <p class="hint">This is who it goes to. Fix it once and the hub keeps it for this account.</p>
   <div class="grid2">
-    <div><label class="l" for="to">To</label><input type="text" id="to" autocomplete="off" inputmode="email" placeholder="Client contact email"></div>
+    <div class="full hidden" id="priRow"><label class="chk pri"><input type="checkbox" id="usePri"> <span>Send to the client's primary contact in CRM: <b id="priName"></b><small id="priMail"></small></span></label></div>
+    <div><label class="l" for="to" id="toL">To</label><input type="text" id="to" autocomplete="off" inputmode="email" placeholder="Client contact email"></div>
     <div><label class="l" for="cc">CC <span class="opt">(optional)</span></label><input type="text" id="cc" autocomplete="off" inputmode="email" placeholder="Anyone else"></div>
     <div class="full"><label class="l">Always copied</label><div class="subj fixed">Robert Krause, Director of Operations <small>rkrause@gocitywide.com</small></div></div>
     <div class="full"><label class="l">Subject</label><div class="subj" id="subj">Weekly landscaping photos</div></div>
@@ -229,6 +235,7 @@ var WHOKEY = "cwAlertsWho";      // the same "You are" the hub home uses
 var MAX_MB = 20;                 // most mailboxes refuse much over this once the photos are encoded
 var ALWAYS_CC = ["rkrause@gocitywide.com"];   // Robert (Director of Operations) is copied on every photo email (Robert, 2026-12-16)
 var BATCH = 6;                   // photos per lp_photos call
+var PRI = null;   // the account's JS Decision Maker from CRM, when the hub has one
 var PASS = "", LIST = null, ONE = null, SHOW = "open", KEY = "", PICKED = {}, ROSTER = [];
 var TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
 
@@ -282,7 +289,7 @@ function drawList(){
     var name = r.matched ? esc(r.account) : "Pick the account";
     var meta = (r.matched ? esc(wk(r)) + " &middot; " : esc(r.subjects && r.subjects[0] || "") + " &middot; ") +
       esc(r.vendor) + " &middot; " + r.visits + (r.visits === 1 ? " visit, " : " visits, ") + r.photos + " photos" +
-      (r.matched ? " &middot; " + esc(fsmName(r.fsm) || "No FSM") : "") + (r.matched && !r.to ? " &middot; no contact yet" : "");
+      (r.matched ? " &middot; " + esc(fsmName(r.fsm) || "No FSM") : "") + (r.matched && !r.to && !r.primary ? " &middot; no contact yet" : "");
     var s = r.status ? '<span class="s sent">' + esc(r.status) + " by " + esc(r.status_by) + "</span>" : '<span class="s"><span class="go">Open</span></span>';
     return '<a class="row' + (r.status ? " done" : "") + '" href="?key=' + encodeURIComponent(r.key) + '"><span class="a' + (r.matched ? "" : " un") + '">' + name + '</span><span class="m">' + meta + "</span>" + s + "</a>";
   }).join("") + "</div>";
@@ -329,7 +336,23 @@ function drawOne(){
     "From " + esc(r.vendor) + " &middot; " + r.visits + (r.visits === 1 ? " visit, " : " visits, ") + r.photos + " photos";
   $("pickBox").classList.toggle("hidden", !!r.matched);
   $("mailBox").classList.toggle("hidden", !r.matched);
-  $("to").value = ONE.contact.to || "";
+  PRI = ONE.primary && ONE.primary.email ? ONE.primary : null;
+  var saved = addrs(ONE.contact.to || "");
+  $("priRow").classList.toggle("hidden", !PRI);
+  if(PRI){
+    var pe = PRI.email.toLowerCase();
+    var inSaved = saved.some(function(x){ return x.toLowerCase() === pe; });
+    $("usePri").checked = !saved.length || inSaved;   // ticked unless the FSM saved someone else instead
+    saved = saved.filter(function(x){ return x.toLowerCase() !== pe; });
+    $("priName").textContent = PRI.name || PRI.email;
+    $("priMail").textContent = PRI.email + (PRI.title ? " \u00b7 " + PRI.title : "");
+    $("toL").textContent = "Someone else";
+    $("to").placeholder = "Add another email (optional)";
+  } else {
+    $("toL").textContent = "To";
+    $("to").placeholder = "Client contact email";
+  }
+  $("to").value = saved.join("; ");
   $("cc").value = ONE.contact.cc || "";
   $("subj").textContent = ONE.subject || "Weekly landscaping photos";
   $("visits").innerHTML = ONE.visits.map(function(v, vi){
@@ -374,10 +397,15 @@ function hdr(s){ return /^[\x20-\x7E]*$/.test(s) ? s : "=?UTF-8?B?" + btoa(unesc
 function safeName(s){ return String(s || "photo.jpg").replace(/[\r\n"\\]/g, "").slice(0, 120); }
 function optCc(){ return addrs($("cc").value).filter(function(x){ return ALWAYS_CC.indexOf(x.toLowerCase()) < 0; }); }
 function allCc(){ var o = optCc(); return ALWAYS_CC.concat(o); }
+function toList(){
+  var t = addrs($("to").value);
+  if(PRI && $("usePri").checked && !t.some(function(x){ return x.toLowerCase() === PRI.email.toLowerCase(); })) t.unshift(PRI.email);
+  return t;
+}
 function addrs(s){ return String(s || "").split(/[;,\s]+/).filter(function(x){ return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(x); }); }
 function buildEml(photos){
   var b = "----=_CW_" + Date.now().toString(36);
-  var to = addrs($("to").value), cc = allCc();
+  var to = toList(), cc = allCc();
   var L = [];
   L.push("X-Unsent: 1");
   if(to.length) L.push("To: " + to.join(", "));
@@ -425,14 +453,14 @@ function saveFile(blob, name){
 function fileStem(){ return ("Weekly landscaping photos - " + (ONE.recap.account || "account")).replace(/[\\\/:*?"<>|]+/g, " ").slice(0, 90); }
 function saveContact(){
   if(!$("saveC").checked || !ONE.recap.crm_id) return;
-  var to = addrs($("to").value).join("; "), cc = optCc().join("; ");
+  var to = toList().join("; "), cc = optCc().join("; ");
   if(to === (ONE.contact.to || "") && cc === (ONE.contact.cc || "")) return;
   post({ kind:"lp_contact", crm_id:ONE.recap.crm_id, account:ONE.recap.account, to:to, cc:cc, by:byName() || "Unknown" }, function(r){
     if(r && r.ok){ ONE.contact = r.contact; }
   });
 }
 function owaLink(){
-  var to = addrs($("to").value).join(";"), cc = allCc().join(";");
+  var to = toList().join(";"), cc = allCc().join(";");
   return "https://outlook.office.com/mail/deeplink/compose?to=" + encodeURIComponent(to) + (cc ? "&cc=" + encodeURIComponent(cc) : "") +
     "&subject=" + encodeURIComponent(ONE.subject || "Weekly landscaping photos");
 }
@@ -441,7 +469,7 @@ function pickedIds(){ return photoList().filter(function(p){ return PICKED[p.id]
 $("openBtn").addEventListener("click", function(){
   var ids = pickedIds();
   if(!ids.length) return;
-  if(!addrs($("to").value).length && !confirm("There is no To address yet. Open the email anyway and add it in Outlook?")) { $("to").focus(); return; }
+  if(!toList().length && !confirm("There is no To address yet. Open the email anyway and add it in Outlook?")) { $("to").focus(); return; }
   var btn = this; btn.disabled = true;
   saveContact();
   fetchPhotos(ids, function(photos){
