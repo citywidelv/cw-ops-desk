@@ -366,7 +366,8 @@ function alShop_(accounts, idx) {
   var ss, sh;
   try { ss = SpreadsheetApp.openById(AL_SHOP_ID); sh = ss.getSheetByName('Orders'); } catch (e) { return items; }
   if (!sh) return items;
-  alRows_(sh).forEach(function (r) {
+  var rows = alRows_(sh);
+  rows.forEach(function (r) {
     var when = alDate_(r['Date']);
     var email = alStr_(r['Email']).toLowerCase();
     if (!when && !email) return;
@@ -391,8 +392,60 @@ function alShop_(accounts, idx) {
       ref: key, _row: r._row
     });
   });
+  try { alShopRoute_(items, rows, accounts, idx); } catch (e) { /* routing is a bonus: unrouted orders still list */ }
   return items;
 }
+
+// Dec 16 2026 (Robert): shop orders that name no single account. The shop now asks
+// "One building / Several of my buildings / Not on an account yet".
+//   "Not on an account yet"            -> Angel (new vendor, no building).
+//   "Several buildings: a, b, c"       -> the FSM who owns most of the buildings listed.
+//   anything else that matched nothing -> the FSM this vendor's past orders went to
+//     (whole Orders tab, not just the 45-day window), so "All different accounts"
+//     orders typed before this change also land with someone.
+// A hub reassignment still wins (alList_ applies the Alert Assign map afterwards).
+// Run from the editor to see where open shop orders route (read only).
+function alShopRouteTest() {
+  var idx = null; try { idx = afIndex_(); } catch (e) {}
+  alShop_(alAccounts_(), idx).forEach(function (it) { Logger.log([it.when_nice, it.from, it.typed, '->', it.fsm || 'NOBODY', it.about].join(' | ')); });
+}
+function alShopRoute_(items, rows, accounts, idx) {
+  function top(t) { var best = '', n = 0; Object.keys(t || {}).forEach(function (k) { if (t[k] > n) { n = t[k]; best = k; } }); return best; }
+  function key(f) { return alFsmKey_(f) || alStr_(f).toLowerCase(); }
+  // Past orders count by email AND by company: one vendor can order from several emails.
+  var hist = {}, byCo = {}, seen = {};
+  function bump(t, k, f) { if (!k) return; t[k] = t[k] || {}; t[k][f] = (t[k][f] || 0) + 1; }
+  (rows || []).forEach(function (r) {
+    var email = alStr_(r['Email']).toLowerCase(), co = alNorm_(r['Company']), typed = alStr_(r['Primary Account']);
+    if (!typed || seen[email + '|' + co + '|' + typed]) return;
+    seen[email + '|' + co + '|' + typed] = 1;
+    var a = alAcct_(typed, '', accounts, idx), f = a.fsm ? key(a.fsm) : '';
+    if (!f || !FSM_ROSTER[f] || AL_FSM_GONE[f]) return;
+    bump(hist, email, f); bump(byCo, co, f);
+  });
+  items.forEach(function (it) {
+    if (it.fsm) return;
+    var t = alStr_(it.typed);
+    if (/^not on an account yet/i.test(t)) { it.fsm = 'angel'; it.about += ' (new vendor, routed to Angel)'; return; }
+    var tally = {}, m = /^several buildings?\s*:\s*([\s\S]*)$/i.exec(t);
+    if (m) m[1].split(/\s*(?:,|;|\/|\n|\band\b|&|\+)\s*/i).forEach(function (p) {
+      if (alStr_(p).length < 3) return;
+      var a = alAcct_(p, it.region, accounts, idx), f = a.fsm ? key(a.fsm) : '';
+      if (f && FSM_ROSTER[f] && !AL_FSM_GONE[f]) tally[f] = (tally[f] || 0) + 1;
+    });
+    var f = top(tally), why = 'most of the buildings listed';
+    if (!f) {
+      why = "this vendor's past orders";
+      f = top(hist[it.email]);
+      var co = alNorm_(alStr_(it.from).replace(/^[^(]*\(|\)\s*$/g, ''));
+      if (!f && co) f = top(byCo[co]);
+      if (!f && co.length >= 8) Object.keys(byCo).some(function (k) { if (k.length >= 8 && (k.indexOf(co) === 0 || co.indexOf(k) === 0)) { f = top(byCo[k]); return !!f; } return false; });
+    }
+    if (f) { it.fsm = f; it.about += ' (routed by ' + why + ')'; }
+  });
+  return items;
+}
+
 
 // Night manager escalations. One item per recap where the night manager said
 // the FSM has to act in the morning. The row's fsm column names the FSM.
