@@ -237,7 +237,7 @@ var MAX_MB = 20;                 // most mailboxes refuse much over this once th
 var ALWAYS_CC = ["rkrause@gocitywide.com"];   // Robert (Director of Operations) is copied on every photo email (Robert, 2026-12-16)
 var BATCH = 6;                   // photos per lp_photos call
 var PRI = null;   // the account's JS Decision Maker from CRM, when the hub has one
-var PASS = "", LIST = null, ONE = null, SHOW = "open", KEY = "", PICKED = {}, ROSTER = [];
+var PASS = "", LIST = null, ONE = null, CHG = false, SHOW = "open", KEY = "", PICKED = {}, ROSTER = [];
 var TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
 
 function $(id){ return document.getElementById(id); }
@@ -336,10 +336,12 @@ function drawOne(){
   $("oSum").innerHTML = (r.matched ? "Week of <b>" + esc(wk(r).replace(/^Week of /, "")) + "</b> &middot; FSM <b>" + esc(fsmName(r.fsm) || "none set") + "</b> &middot; " : "") +
     "From " + esc(r.vendor) + " &middot; " + r.visits + (r.visits === 1 ? " visit, " : " visits, ") + r.photos + " photos" +
     (r.matched ? ' <button class="more" type="button" id="chgAcct">Wrong account? Change it</button>' : "");
-  $("pickBox").classList.toggle("hidden", !!r.matched);
-  $("pickCancel").classList.add("hidden");
-  $("pickH").textContent = "Which account is this?";
-  $("pickHint").textContent = "The hub could not tell from the email. Pick it once and the hub remembers this landscaper and address next time.";
+  var chg = !!(r.matched && CHG);
+  $("pickBox").classList.toggle("hidden", !!r.matched && !chg);
+  $("pickCancel").classList.toggle("hidden", !chg);
+  $("pickH").textContent = chg ? "Move these photos to another account" : "Which account is this?";
+  $("pickHint").textContent = chg ? "Pick the right account. The hub moves this week's photos there and remembers it for this landscaper next time."
+    : "The hub could not tell from the email. Pick it once and the hub remembers this landscaper and address next time.";
   $("mailBox").classList.toggle("hidden", !r.matched);
   PRI = ONE.primary && ONE.primary.email ? ONE.primary : null;
   var saved = addrs(ONE.contact.to || "");
@@ -543,17 +545,11 @@ $("markArea").addEventListener("click", function(ev){
 /* change the account on a recap the hub matched wrong (Robert, 2026-12-18) */
 $("oSum").addEventListener("click", function(ev){
   if(!ev.target.closest || !ev.target.closest("#chgAcct")) return;
-  $("pickH").textContent = "Move these photos to another account";
-  $("pickHint").textContent = "Pick the right account. The hub moves this week's photos there and remembers it for this landscaper next time.";
-  $("pickCancel").classList.remove("hidden");
-  $("pickBox").classList.remove("hidden");
+  CHG = true; drawOne();
   $("acctQ").value = ""; $("acctRes").innerHTML = "";
   $("acctQ").focus();
 });
-$("pickCancel").addEventListener("click", function(){
-  $("pickBox").classList.add("hidden");
-  $("pickCancel").classList.add("hidden");
-});
+$("pickCancel").addEventListener("click", function(){ CHG = false; drawOne(); });
 
 /* account picker for photos the hub could not match, or to change a wrong match */
 var qT = null;
