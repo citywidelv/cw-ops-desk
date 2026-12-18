@@ -180,10 +180,11 @@ select{width:100%}
 <div class="msg" id="oMsg" role="status"></div>
 
 <div class="panel pick hidden" id="pickBox">
-  <h2>Which account is this?</h2>
+  <h2 id="pickH">Which account is this?</h2>
   <p class="hint" id="pickHint">The hub could not tell from the email. Pick it once and the hub remembers this landscaper and address next time.</p>
   <div style="margin-top:12px"><label class="l" for="acctQ">Account name or street</label><input type="search" id="acctQ" autocomplete="off" placeholder="Start typing"></div>
   <div class="res" id="acctRes"></div>
+  <button class="more hidden" type="button" id="pickCancel">Cancel, keep this account</button>
 </div>
 
 <div class="panel" id="mailBox">
@@ -333,8 +334,12 @@ function drawOne(){
   var r = ONE.recap;
   $("oTitle").textContent = r.matched ? r.account : "Landscaping photos to sort";
   $("oSum").innerHTML = (r.matched ? "Week of <b>" + esc(wk(r).replace(/^Week of /, "")) + "</b> &middot; FSM <b>" + esc(fsmName(r.fsm) || "none set") + "</b> &middot; " : "") +
-    "From " + esc(r.vendor) + " &middot; " + r.visits + (r.visits === 1 ? " visit, " : " visits, ") + r.photos + " photos";
+    "From " + esc(r.vendor) + " &middot; " + r.visits + (r.visits === 1 ? " visit, " : " visits, ") + r.photos + " photos" +
+    (r.matched ? ' <button class="more" type="button" id="chgAcct">Wrong account? Change it</button>' : "");
   $("pickBox").classList.toggle("hidden", !!r.matched);
+  $("pickCancel").classList.add("hidden");
+  $("pickH").textContent = "Which account is this?";
+  $("pickHint").textContent = "The hub could not tell from the email. Pick it once and the hub remembers this landscaper and address next time.";
   $("mailBox").classList.toggle("hidden", !r.matched);
   PRI = ONE.primary && ONE.primary.email ? ONE.primary : null;
   var saved = addrs(ONE.contact.to || "");
@@ -535,7 +540,22 @@ $("markArea").addEventListener("click", function(ev){
   });
 });
 
-/* account picker for photos the hub could not match */
+/* change the account on a recap the hub matched wrong (Robert, 2026-12-18) */
+$("oSum").addEventListener("click", function(ev){
+  if(!ev.target.closest || !ev.target.closest("#chgAcct")) return;
+  $("pickH").textContent = "Move these photos to another account";
+  $("pickHint").textContent = "Pick the right account. The hub moves this week's photos there and remembers it for this landscaper next time.";
+  $("pickCancel").classList.remove("hidden");
+  $("pickBox").classList.remove("hidden");
+  $("acctQ").value = ""; $("acctRes").innerHTML = "";
+  $("acctQ").focus();
+});
+$("pickCancel").addEventListener("click", function(){
+  $("pickBox").classList.add("hidden");
+  $("pickCancel").classList.add("hidden");
+});
+
+/* account picker for photos the hub could not match, or to change a wrong match */
 var qT = null;
 $("acctQ").addEventListener("input", function(){
   clearTimeout(qT);
