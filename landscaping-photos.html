@@ -101,6 +101,8 @@ input:focus,select:focus{border-color:var(--black);outline:none}
 .ph input{position:absolute;opacity:0;pointer-events:none}
 .ph .tick{position:absolute;top:8px;left:8px;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.92);border:2px solid var(--line);display:flex;align-items:center;justify-content:center}
 .ph .tick svg{width:16px;height:16px;opacity:0}
+.ph .tiny{position:absolute;left:8px;bottom:8px;background:#FFFFFF;color:var(--black);font-size:12px;font-weight:700;line-height:1;padding:6px 8px;border-radius:4px}
+.vnote{font-size:13px;color:var(--grey);margin-top:4px}
 .ph.on{border-color:var(--black)}
 .ph.on .tick{background:var(--black);border-color:var(--black)}
 .ph.on .tick svg{opacity:1}
@@ -237,6 +239,7 @@ var MAX_MB = 20;                 // most mailboxes refuse much over this once th
 var FIT_MB = 12;                 // photos are shrunk until the whole email is about this size or less
 var SIZES = [[1600, .82], [1280, .78], [1024, .72]];   // longest side in pixels, JPEG quality; first one that fits wins
 var EST = 600 * 1024;            // rough size of one photo after shrinking, for the count at the bottom
+var TINY = 40 * 1024;            // under this it is a thumbnail, too blurry for a client (Toros PDFs hold many), so it starts unpicked
 var ASK_MB = 11;                 // the server stops adding photos past 14 MB a call, so ask for less than that
 var ALWAYS_CC = ["rkrause@gocitywide.com"];   // Robert (Director of Operations) is copied on every photo email (Robert, 2026-12-16)
 var BATCH = 6;                   // photos per lp_photos call
@@ -373,11 +376,12 @@ function drawOne(){
   $("subj").textContent = ONE.subject || "Weekly landscaping photos";
   $("visits").innerHTML = ONE.visits.map(function(v, vi){
     return '<div class="visit"><div class="vh"><h3>' + esc(v.visit_nice || v.received_nice) + "</h3><span>" + esc(v.vendor) + " &middot; " + v.photos.length + ' photos</span>' +
-      (v.photos.length ? '<button type="button" data-visit="' + vi + '">Pick none</button>' : "") + '</div><div class="photos">' +
+      (v.photos.length ? '<button type="button" data-visit="' + vi + '">Pick none</button>' : "") + "</div>" +
+      (v.photos.some(isTiny) ? '<p class="vnote">The landscaper sent some of these very small. They look blurry when opened, so they start unpicked.</p>' : "") + '<div class="photos">' +
       v.photos.map(function(p){
         var on = !!PICKED[p.id];
         return '<label class="ph' + (on ? " on" : "") + '" data-id="' + esc(p.id) + '">' +
-          (p.thumb ? '<img src="' + esc(p.thumb) + '" alt="' + esc(p.name) + '" loading="lazy">' : '<span class="noimg">' + esc(p.name) + "</span>") +
+          (p.thumb ? '<img src="' + esc(p.thumb) + '" alt="' + esc(p.name) + '" loading="lazy">' : '<span class="noimg">' + esc(p.name) + "</span>") + (isTiny(p) ? '<span class="tiny">Very small</span>' : "") +
           '<input type="checkbox"' + (on ? " checked" : "") + ' aria-label="Pick ' + esc(p.name) + '"><span class="tick">' + TICK + "</span></label>";
       }).join("") + "</div></div>";
   }).join("");
@@ -400,7 +404,7 @@ function loadOne(){
     if(passFail(r)) return;
     if(!r.ok){ say("oMsg", r.error || "Could not load this recap.", true); $("oTitle").textContent = "Not found"; return; }
     ONE = r; PICKED = {};
-    photoList().forEach(function(p){ PICKED[p.id] = true; });   // all picked to start; tap to drop
+    photoList().forEach(function(p){ PICKED[p.id] = !isTiny(p); });   // all picked to start, except thumbnails; tap to change
     say("oMsg", "");
     if(!ROSTER.length) post({ kind:"lp_list", days:1 }, function(x){ if(x && x.ok){ ROSTER = x.roster || []; drawOne(); } });
     drawOne();
@@ -449,6 +453,7 @@ function buildEml(photos){
   return L.join("\r\n");
 }
 /* ---------------- shrinking photos so they fit in an email (Robert, 2026-12-29) ---------------- */
+function isTiny(p){ return p.size > 0 && p.size < TINY; }
 function canShrink(p){ return /^image\/(jpe?g|png|webp)$/i.test(p.type || "") || (!p.type && /\.(jpe?g|png|webp)$/i.test(p.name || "")); }
 function emailBytes(list){ return list.reduce(function(t, p){ return t + p.data.length * 1.03; }, 0); }
 function shrink(p, side, q, cb){
