@@ -1919,6 +1919,9 @@ function useCtx(r){
   VEN = (r.vendors||[]).slice(); VEN.forEach(function(v){ v._s = (v.label||"").toLowerCase(); });
   sortAccounts(); fillWho(); paintFsm(); paintCrewNames(); paintRoute(); paintAsk();
   if (S.nm_name) { $("whoSel").value = S.nm_name; }
+  // Dec 29 2026: a phone that saved the name before the email was on the Staff tab picks the email up here.
+  var me = (r.night_managers || []).filter(function(x){ return x.name === S.nm_name && x.email; })[0];
+  if (me && S.nm_email !== me.email){ S.nm_email = me.email; ls(function(){ localStorage.setItem(WHO_KEY, JSON.stringify({name:S.nm_name, email:S.nm_email})); }); }
   // Remembered name from a Northern Nevada night manager, page still on Las Vegas: follow the person.
   var want = nmMarket(S.nm_name);
   if (want && want !== S.market) setMarket(want);

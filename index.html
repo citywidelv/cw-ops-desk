@@ -1604,6 +1604,28 @@ alLoad(false);
 window.addEventListener("focus", function(){ if(!AL.rp) alLoad(false); });
 AL.timer = setInterval(function(){ if(!document.hidden && !AL.rp) alLoad(false); }, 90000);
 }
+/* Dec 29 2026: a night report can come in without the night manager's email, because the inspection
+form remembers the name the phone saved. Fill it from the Staff roster so Email shows. */
+var AL_NMKEY = "cwNightMgrs";
+function alNightEmails(){
+var need = AL.items.filter(function(it){ return it.type === "night" && !it.email && it.from; });
+if(!need.length) return;
+function fill(list){
+var hit = 0;
+need.forEach(function(it){
+var p = list.filter(function(x){ return x.email && String(x.name).trim().toLowerCase() === String(it.from).trim().toLowerCase(); })[0];
+if(p){ it.email = p.email; hit++; }
+});
+if(hit && !AL.rp) alRender();
+}
+try{ var c = JSON.parse(localStorage.getItem(AL_NMKEY) || "null"); if(c && c.t && (Date.now() - c.t) < 6 * 36e5){ fill(c.p); return; } }catch(e){}
+alPost({ kind:"ni_context", market:"lv", lite:true }).then(function(r){
+if(!r || !r.ok || !r.night_managers) return;
+var p = r.night_managers.map(function(x){ return { name:x.name, email:x.email }; });
+try{ localStorage.setItem(AL_NMKEY, JSON.stringify({ t:Date.now(), p:p })); }catch(e){}
+fill(p);
+}).catch(function(){});
+}
 function alLoad(manual){
 if(AL.busy) return;
 AL.busy = true;
@@ -1619,7 +1641,7 @@ alSay('<span class="err">Could not load alerts. ' + esc((r && r.error) || "Check
 if(!AL.items.length) document.getElementById("albody").innerHTML = '<div class="aempty"><b>Alerts are not available right now.</b>Try Refresh in a minute. If it keeps happening, tell TJ.</div>';
 return;
 }
-alApply(r); alCacheWrite(r);
+alApply(r); alCacheWrite(r); alNightEmails();
 alSay("Updated " + new Date().toLocaleTimeString([], { hour:"numeric", minute:"2-digit" }) + ". Checks for changes every 90 seconds. What you clear here clears for everyone.");
 }).catch(function(){
 AL.busy = false;
