@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>CW Ops Hub | City Wide Operations</title>
-<!-- build 2026-12-15-landphoto: Alerts card carries type landphoto (weekly landscaping photos, LandscapePhotos.gs lpAlertItems_, key lp:<crm id>:<week>) under Requests and reports. "Open the photos" opens landscaping-photos.html, where the FSM picks photos and opens a draft in Outlook.
+<!-- build 2026-12-28-daily: Alerts split into two lists (Robert Krause). "Zero by end of day" = work tickets, property supplies, vendor supplies, night reports, requests and issues; it drives the red count and is what opens first. "Worked during the week" = opportunity responses, checklists and forms, landscaping photos, and night reports that only ask for a background check or uniform. To move a type, edit AL_TYPE_BUCKET / AL_DAILY / AL_WEEKLY. Daily items show how many days they have waited. Same alerts_list / alerts_set payloads, no backend change.
+     build 2026-12-15-landphoto: Alerts card carries type landphoto (weekly landscaping photos, LandscapePhotos.gs lpAlertItems_, key lp:<crm id>:<week>) under Requests and reports. "Open the photos" opens landscaping-photos.html, where the FSM picks photos and opens a draft in Outlook.
      build 2026-12-09-vstatus: vendor status dot on every vendor reply (vendor-status.js, vd_list read after paint, cached 12h). Green Active, yellow In Progress / Waiting for Account, red Prospect / Do Not Contact, grey not in directory. Robert's ask in Solutions Squad.
      build 2026-12-03-ledger: Alerts card carries type ledger (vendor ledger change requests, LedgerRequests.gs lcrAlertItems_, key lcr:<id>) under Requests and reports, assigned to the FSM the vendor picked or Robert when none was picked. Vendors > Ledger Change Requests opens ledger-requests.html. Same alerts_list / alerts_set payloads.
      build 2026-11-21-overhaul: home page overhaul. FSM scorecard strip above Alerts reads sc_get (Scorecard.gs, backend v205) and never a repo file; scorecard-pull.js is the morning CRM pull. Alerts are first (hero, photo band, helper card and the full poster removed). You are (#alwho) moved to the page header. Search results open in a panel under the search box with arrow keys, Enter and Escape. Each menu opens as one panel with its groups side by side, aria-expanded on the buttons (CWNav.cascadeGroups / bind / place no longer used here; MENU and nav.js CW_NAV contract unchanged). Quick links show the first 4 plus All N. New Add vendor or building panel: vd_save (Prospect) and vd_act_account_save, both existing kinds; file uploads link to vendor-import.html and Admin Hub account-fsm.html. Alert rows lost the coloured stripe and got a category icon; tiles lost the dot and subtitle. Tokens: six step type scale 12/13/15/17/21/28, 44px controls, radius 6/11/18. Same alerts_list / alerts_set / alerts_assign / wt_assign payloads and the same data-* click contract.
@@ -312,6 +313,21 @@ Type scale 12 / 13 / 15 / 16, 4px spacing grid, radius 8 / 12 / 14. */
 .atile.zero{border-style:dashed}
 .atile.zero .tn{color:var(--grey)}
 .atile.zero.on .tn{color:#fff}
+/* Dec 28 2026: two lists. Daily leads with full tiles, weekly sits under it in short ones */
+.agrp{padding-top:16px}
+.agrp + .agrp{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.agrph{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;padding:0 20px}
+.agrph h3{font-size:17px;line-height:1.25}
+.agrph span{font-size:12px;color:var(--grey)}
+.agrp .atiles{padding-top:8px}
+.agrp.week .atiles{grid-template-columns:repeat(5,minmax(0,1fr))}
+.agrp.week .atile{flex-direction:row;align-items:center;gap:8px;min-height:48px;padding:8px 12px}
+.agrp.week .atile .tn{font-size:17px}
+.agrp.week .atile .tl{margin-top:0}
+.agrp.week .atile .tl svg{display:none}
+.alead .aboth{margin-left:auto;font-family:inherit;font-size:13px;font-weight:700;color:var(--grey);background:none;border:none;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px;padding:0}
+.await{color:var(--black);font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}
+.await.late{color:var(--red-dark)}
 .alead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:12px 20px 0}
 .alead h3{margin:0;font-size:15px;line-height:1.3}
 .alead span{font-size:12px;color:var(--grey)}
@@ -345,7 +361,7 @@ Type scale 12 / 13 / 15 / 16, 4px spacing grid, radius 8 / 12 / 14. */
 .ablk.req .stripe{background:#7A1F7A}
 .ablk .bmain{padding:14px 0 14px 16px;min-width:0}
 .ablk .bside{padding:14px 14px 14px 0;display:flex;flex-direction:column;align-items:flex-end;gap:8px;min-width:0}
-.bkind{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--grey);line-height:1.3}
+.bkind{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--grey);line-height:1.3}
 .bkind .owner{font-weight:400;letter-spacing:0;text-transform:none}
 .btitle{font-size:17px;font-weight:700;line-height:1.3;margin-top:3px;overflow-wrap:anywhere}
 .btitle .bint{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--red);margin-left:8px;vertical-align:2px;white-space:nowrap}
@@ -387,7 +403,7 @@ Type scale 12 / 13 / 15 / 16, 4px spacing grid, radius 8 / 12 / 14. */
 .ahead .arefresh:hover,.aact:hover,.abtn:hover{border-color:var(--red);color:var(--red)}
 .abtn.main:hover{background:var(--red);border-color:var(--red);color:#fff}
 .abtn.red:hover,.aact.red:hover{background:var(--red-dark);border-color:var(--red-dark);color:#fff}
-.bmeta a:hover,.undo:hover,.afoot .showdone:hover,.akidbtn:hover,.areasb:hover{color:var(--red)}
+.bmeta a:hover,.aboth:hover,.undo:hover,.afoot .showdone:hover,.akidbtn:hover,.areasb:hover{color:var(--red)}
 .afoot .markall:hover{border-color:var(--red);color:var(--red)}
 }
 /* replies inside a posting */
@@ -438,7 +454,7 @@ Type scale 12 / 13 / 15 / 16, 4px spacing grid, radius 8 / 12 / 14. */
 .arp .chk input{width:18px;height:18px;margin-top:1px;flex:none;accent-color:var(--red)}
 .arp .note{font-size:12px;color:var(--grey);line-height:1.5}
 .arp .rbtns{display:flex;gap:8px;flex-wrap:wrap}
-@media(max-width:900px){.atiles,.askel .st{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.atiles,.askel .st,.agrp.week .atiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .atile .tm.tickets,.atile.tickets .tm{background:var(--red)}
 .atile .tm.prop{background:#C8961E}
 .atile .tm.vend{background:#0F7C8C}
@@ -452,7 +468,11 @@ Type scale 12 / 13 / 15 / 16, 4px spacing grid, radius 8 / 12 / 14. */
 @media(max-width:640px){
 .ahead .awho{margin-left:0;width:100%}
 .ahead select{font-size:16px;max-width:none;flex:1}
-.atiles,.askel .st{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-left:14px;padding-right:14px}
+.atiles,.askel .st,.agrp.week .atiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-left:14px;padding-right:14px}
+.agrph{padding-left:14px;padding-right:14px}
+.alead .aboth{margin-left:0}
+.alead{gap:0 12px}
+.agrp.week .atile:first-child{grid-column:1 / -1}
 .atile{min-height:72px;padding:8px}
 .atile .tn{font-size:21px}
 .alist,.alead,.adonelist,.afoot,.askel{padding-left:14px;padding-right:14px}
@@ -1622,24 +1642,56 @@ var who = alWho();
 var f = AL.roster.filter(function(x){ return x.key === who; })[0];
 return f ? f.name : (who === "other" ? "Someone else" : "");
 }
-/* ---------- Oct 18 2026: buckets, tiles, Mine / See all ----------
-Every alert type lands in one of five buckets. The tiles count the bucket for the current
-view (Mine or See all) and pick which list shows. Nothing about the payload changed. */
-var AL_BUCKETS = ["tickets", "prop", "vend", "opp", "req"];
+/* ---------- Buckets, tiles, Mine / See all (Oct 18 2026, split in two Dec 28 2026) ----------
+Every alert type lands in one bucket, and every bucket sits in one of two lists. AL_DAILY is
+what should be at zero by end of day. AL_WEEKLY is worked on its own schedule. The tiles count
+the bucket for the current view and pick which list shows. Nothing about the payload changed. */
+var AL_DAILY = ["tickets", "prop", "vend", "night", "req"];
+var AL_WEEKLY = ["opp", "checks", "photos", "crew"];
+var AL_BUCKETS = AL_DAILY.concat(AL_WEEKLY);
 var AL_B = {
-all:     { label:"All alerts",            sub:"Everything, billing first",         empty:["All clear.", "Nothing is waiting right now."] },
+all:     { label:"Both lists",            sub:"Daily items first, then the weekly ones", empty:["All clear.", "Nothing is waiting right now."] },
+today:   { label:"All daily",             sub:"Work tickets, supplies, night reports, then requests", empty:["Daily list is at zero.", "Nothing left to clear today."] },
+week:    { label:"All weekly",            sub:"Vendor replies, checklists, photos, then background checks", empty:["Nothing waiting this week.", "Vendor replies, checklists and landscaping photos land here."] },
 tickets: { label:"Work tickets",          sub:"Create the CRM work order, bill it", empty:["No work tickets.", "Finished tickets land here the moment a crew submits one."] },
 prop:    { label:"Property supplies",     sub:"The building needs stock",          empty:["No property supply reports.", "When a crew or night manager reports a building is out of something, it lands here."] },
 vend:    { label:"Vendor supplies",       sub:"Shop orders for their own kit",     empty:["No vendor shop orders.", "Orders vendors place on the Vendor Shop land here."] },
+night:   { label:"Night reports",         sub:"Night manager follow ups, supplies needed and complaints", empty:["No night reports.", "Night inspections that need a follow up land here."] },
+req:     { label:"Requests and issues",   sub:"Client requests, Ovation issues, vendor ledger changes", empty:["No requests or issues.", "Client work requests, Ovation reports and vendor ledger change requests land here."] },
 opp:     { label:"Opportunity responses", sub:"Vendors replying to postings",      empty:["No replies waiting.", "Vendor replies to open postings land here."] },
-req:     { label:"Requests and reports",  sub:"Client asks, night reports, Ovation", empty:["Nothing to review.", "Client work requests, night manager reports, vendor ledger change requests, weekly landscaping photos, forms to review and Ovation Hub checklists and reports land here."] }
+checks:  { label:"Checklists and forms",  sub:"Ovation porter checklists to approve, forms to review", empty:["No checklists waiting.", "Ovation porter checklists and forms to review land here."] },
+photos:  { label:"Landscaping photos",    sub:"Weekly photos to send to the client", empty:["No photos waiting.", "Weekly landscaping photos land here."] },
+crew:    { label:"Background checks",     sub:"Night reports that only ask for a background check or uniform", empty:["No background checks waiting.", "Night reports that only need a background check or uniform land here."] }
 };
-var AL_TYPE_BUCKET = { ticket:"tickets", workdone:"tickets", supply:"prop", shop:"vend", posting:"opp", response:"opp", night:"req", workreq:"req", review:"req", ovcheck:"req", ovreport:"req", ovreported:"req", ledger:"req", landphoto:"req" };
+var AL_TYPE_BUCKET = { ticket:"tickets", workdone:"tickets", supply:"prop", shop:"vend", night:"night", workreq:"req", ovreport:"req", ovreported:"req", ledger:"req", posting:"opp", response:"opp", ovcheck:"checks", review:"checks", landphoto:"photos" };
 var AL_KIND = { response:"Vendor reply", supply:"Property supplies", shop:"Vendor shop order", posting:"Open posting", night:"Night manager report", workreq:"Client work request", workdone:"Completed work order (form)", review:"Form to review", ticket:"Work ticket", ovcheck:"Ovation porter checklist to approve", ovreport:"Ovation report or request", ovreported:"Ovation porter reported to the property", ledger:"Vendor ledger change request", landphoto:"Weekly landscaping photos" };
-var AL_VIEWKEY = "cwAlertsView", AL_TILEKEY = "cwAlertsTile";
-function alBucket(it){ return AL_TYPE_BUCKET[it.type] || "req"; }
+var AL_VIEWKEY = "cwAlertsView", AL_TILEKEY = "cwAlertsTile2";
+/* A night report goes to the weekly list only when a background check or uniform is all it asks
+for (Alerts.gs alNight_ writes follow ups and supplies first). An unknown type or an urgent
+checklist, form or photo stays on the daily list so it is never tucked away. */
+function alCrewOnly(it){
+var t = it.summary || "";
+return it.type === "night" && !it.urgent && /^(Background check needed|Crew out of uniform)/.test(t) && !/client complaint|standard not met/i.test(t);
+}
+function alBucket(it){
+if(alCrewOnly(it)) return "crew";
+var b = AL_TYPE_BUCKET[it.type] || "req";
+return it.urgent && (b === "checks" || b === "photos") ? "req" : b;
+}
+function alRank(it){ return AL_BUCKETS.indexOf(alBucket(it)); }
+function alIsDaily(it){ return AL_DAILY.indexOf(alBucket(it)) >= 0; }
+function alInTile(it, tile){ return tile === "all" || (tile === "today" ? alIsDaily(it) : tile === "week" ? !alIsDaily(it) : alBucket(it) === tile); }
+/* Whole calendar days since it came in. 0 = today, or no date on it. */
+function alDaysOld(it){
+var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(it.when || "");
+if(!m) return 0;
+var n = new Date();
+return Math.max(0, Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(+m[1], m[2] - 1, +m[3])) / 864e5));
+}
+function alOldest(list){ return list.reduce(function(a, it){ return Math.max(a, alDaysOld(it)); }, 0); }
+function alDayWord(n){ return n + (n === 1 ? " day" : " days"); }
 function alView(){ try{ return localStorage.getItem(AL_VIEWKEY) === "all" ? "all" : "mine"; }catch(e){ return "mine"; } }
-function alTile(){ try{ var t = localStorage.getItem(AL_TILEKEY); return (t === "all" || AL_BUCKETS.indexOf(t) >= 0) ? t : "all"; }catch(e){ return "all"; } }
+function alTile(){ try{ var t = localStorage.getItem(AL_TILEKEY); return AL_B[t] ? t : "today"; }catch(e){ return "today"; } }
 function alSetView(v){ try{ localStorage.setItem(AL_VIEWKEY, v); }catch(e){} }
 function alSetTile(t){ try{ localStorage.setItem(AL_TILEKEY, t); }catch(e){} }
 /* What a line is worth on a tile: a posting counts its waiting replies, a legacy rolled-up
@@ -1657,7 +1709,6 @@ function alHandleable(list){ return list.filter(function(it){ return it.type !==
 function alFsmName(k){ var f = AL.roster.filter(function(x){ return x.key === k; })[0]; return f ? f.name : ""; }
 function alFsmSub(k){ var f = AL.roster.filter(function(x){ return x.key === k; })[0]; return f ? (f.title + (f.region ? ", " + f.region : "")) : ""; }
 function alNest(list){
-var rank = { tickets:0, prop:1, vend:2, opp:3, req:4 };
 var posts = {}, order = [], loose = [];
 list.forEach(function(it){ if(it.type === "posting"){ posts[it.ref] = { it:it, kids:[] }; order.push(it.ref); } });
 list.forEach(function(it){
@@ -1666,7 +1717,7 @@ if(it.type === "response" && it.pid && posts[it.pid]) posts[it.pid].kids.push(it
 else loose.push({ it:it, kids:[] });
 });
 var out = order.map(function(k){ return posts[k]; }).concat(loose);
-out.sort(function(a, b){ var d = rank[alBucket(a.it)] - rank[alBucket(b.it)]; return d || String(b.it.when || "").localeCompare(String(a.it.when || "")); });
+out.sort(function(a, b){ var d = alRank(a.it) - alRank(b.it); return d || String(b.it.when || "").localeCompare(String(a.it.when || "")); });
 return out;
 }
 /* Replies ride with their posting: when a posting is in scope its replies are too. */
@@ -1681,15 +1732,19 @@ if(!mine) return;
 return { open:open, done:done, all:all, me:me };
 }
 function alCounts(list){
-var c = { all:0 };
+var c = { all:0, today:0, week:0 };
 AL_BUCKETS.forEach(function(b){ c[b] = 0; });
 var byB = {};
 list.forEach(function(it){ var b = alBucket(it); (byB[b] = byB[b] || []).push(it); });
-AL_BUCKETS.forEach(function(b){ c[b] = alWeight(byB[b] || []); c.all += c[b]; });
+AL_BUCKETS.forEach(function(b){ c[b] = alWeight(byB[b] || []); c.all += c[b]; c[AL_DAILY.indexOf(b) >= 0 ? "today" : "week"] += c[b]; });
 return c;
 }
 /* Nov 21 2026: one drawn icon per bucket replaces the coloured stripe and dot. */
-var AL_BICON = { all:"list", tickets:"ticket", prop:"bldg", vend:"bag", opp:"reply", req:"warnt" };
+var AL_BICON = { today:"list", week:"list", tickets:"ticket", prop:"bldg", vend:"bag", night:"moon", req:"warnt", opp:"reply", checks:"checkl", photos:"photo", crew:"badge" };
+ICONS.moon = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>';
+ICONS.checkl = '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>';
+ICONS.photo = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 5 5 3-3 5 4"/>';
+ICONS.badge = '<rect x="5" y="4" width="14" height="17" rx="2"/><circle cx="12" cy="11" r="2.5"/><path d="M8.5 17.5a3.5 3.5 0 0 1 7 0M10 4V2.5h4V4"/>';
 ICONS.list = '<path d="M4 6h16M4 12h16M4 18h16"/>';
 ICONS.ticket = '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>';
 ICONS.bldg = '<path d="M3 9l9-5 9 5v10H3z"/><path d="M9 19v-6h6v6"/>';
@@ -1700,23 +1755,25 @@ function alRender(){
 var me = alWho(), sc = alScope(), tile = alTile();
 var counts = alCounts(sc.open);
 var cnt = document.getElementById("alcount");
-cnt.textContent = counts.all + " open";
-cnt.classList.toggle("zero", !counts.all);
+cnt.textContent = counts.today + " to clear today";
+cnt.classList.toggle("zero", !counts.today);
 document.getElementById("alwho").classList.toggle("need", !me);
 document.querySelectorAll("#alseg button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-view") === (sc.all ? "all" : "mine")); });
 var html = me ? "" : '<div class="aneed">Pick your name at the top of the page first. Then the buttons on each line will work.</div>';
-/* tiles */
-html += '<div class="atiles">' + ["all"].concat(AL_BUCKETS).map(function(b){
+/* tiles: the daily list, then the weekly one */
+var tileBtn = function(b){
 var n = counts[b];
 return '<button type="button" class="atile ' + b + (b === tile ? ' on' : '') + (n ? '' : ' zero') + '" data-tile="' + b + '" aria-pressed="' + (b === tile) + '"><span class="tn">' + n + '</span><span class="tl">' + iconSvg(AL_BICON[b], 14) + esc(AL_B[b].label) + '</span></button>';
-}).join('') + '</div>';
+};
+var old = alOldest(sc.open.filter(alIsDaily));
+html += '<div class="agrp day"><div class="agrph"><h3>Zero by end of day</h3><span>' + (!counts.today ? "All clear." : old ? "Oldest has waited " + alDayWord(old) + "." : "Everything here came in today.") + '</span></div><div class="atiles">' + ["today"].concat(AL_DAILY).map(tileBtn).join('') + '</div></div>';
+html += '<div class="agrp week"><div class="agrph"><h3>Worked during the week</h3><span>Fridays, or before a walkthrough. Not in the red count.</span></div><div class="atiles">' + ["week"].concat(AL_WEEKLY).map(tileBtn).join('') + '</div></div>';
 /* lead line */
 var who = sc.all ? "everyone" : (alFsmName(me) || "you");
-html += '<div class="alead"><h3>' + (tile === "all" ? (sc.all ? "Every open alert, billing first" : "Everything waiting on " + esc(who) + ", billing first") : esc(AL_B[tile].label) + ", " + esc(who)) + '</h3><span>' + (tile === "all" ? "Work tickets, then supplies, then replies, then requests." : esc(AL_B[tile].sub) + ".") + '</span></div>';
+html += '<div class="alead"><h3>' + esc(AL_B[tile].label) + ", " + esc(who) + '</h3><span>' + esc(AL_B[tile].sub) + '.</span>' + (tile === "all" ? '' : '<button type="button" class="aboth" data-tile="all">Show both lists together</button>') + '</div>';
 /* the list */
-var shown = sc.open.filter(function(it){ return tile === "all" || alBucket(it) === tile; });
-var rank = { tickets:0, prop:1, vend:2, opp:3, req:4 };
-shown.sort(function(a, b){ var d = rank[alBucket(a)] - rank[alBucket(b)]; return d || String(b.when || "").localeCompare(String(a.when || "")); });
+var shown = sc.open.filter(function(it){ return alInTile(it, tile); });
+shown.sort(function(a, b){ var d = alRank(a) - alRank(b); return d || String(b.when || "").localeCompare(String(a.when || "")); });
 var matched = shown.filter(function(it){ return it.fsm && alFsmName(it.fsm); });
 var un = shown.filter(function(it){ return !it.fsm || !alFsmName(it.fsm); });
 html += '<div class="alist">';
@@ -1729,7 +1786,7 @@ order.sort(function(a, b){ return a === me ? -1 : b === me ? 1 : 0; });
 order.forEach(function(k){
 var mine = matched.filter(function(it){ return it.fsm === k; });
 if(!mine.length) return;
-html += '<div class="agh"><b>' + esc(alFsmName(k)) + (k === me ? ' (you)' : '') + '</b><span class="cnt">' + alWeight(mine) + '</span><span class="line"></span><span class="sub">' + esc(alFsmSub(k)) + '</span></div>';
+html += '<div class="agh"><b>' + esc(alFsmName(k)) + (k === me ? ' (you)' : '') + '</b><span class="cnt">' + alWeight(mine) + '</span><span class="line"></span><span class="sub">' + (alOldest(mine.filter(alIsDaily)) ? 'Oldest daily item: ' + alDayWord(alOldest(mine.filter(alIsDaily))) : esc(alFsmSub(k))) + '</span></div>';
 alNest(mine).forEach(function(n){ html += alBlock(n.it, n.kids); });
 });
 } else {
@@ -1742,7 +1799,7 @@ html += '</div>';
 }
 html += '</div>';
 /* footer: handled in the last 7 days for this view, and Mark all for what is on screen */
-var doneShown = sc.done.filter(function(it){ return tile === "all" || alBucket(it) === tile; });
+var doneShown = sc.done.filter(function(it){ return alInTile(it, tile); });
 var handleable = sc.all ? 0 : alHandleable(shown);
 html += '<div class="afoot">' +
 (doneShown.length ? '<button class="showdone" type="button" data-done="1">' + (AL.showDone.on ? 'Hide' : 'Show') + ' ' + doneShown.length + ' handled in the last 7 days</button>' : '<span></span>') +
@@ -1878,8 +1935,10 @@ side = '<div class="bside">' + alActs(it) + '<span class="bhint">Ordered means C
 } else {
 side = '<div class="bside">' + alActs(it) + '</div>';
 }
+var age = !it.status && alIsDaily(it) ? alDaysOld(it) : 0;
+var wait = age ? '<span class="await' + (age > 1 ? ' late' : '') + '">&middot; ' + (age === 1 ? 'Since yesterday' : 'Waiting ' + alDayWord(age)) + '</span>' : '';
 var html = '<div class="ablk ' + alBucket(it) + ' ' + esc(it.type) + (it.status ? ' done' : '') + '"><div class="stripe"></div>' +
-'<div class="bmain"><span class="bkind">' + iconSvg(AL_BICON[alBucket(it)], 14) + esc(kind) + ownerTag + (it.urgent ? ' <span class="bflag">Urgent</span>' : '') + '</span>' +
+'<div class="bmain"><span class="bkind">' + iconSvg(AL_BICON[alBucket(it)], 14) + esc(kind) + ownerTag + (it.urgent ? ' <span class="bflag">Urgent</span>' : '') + wait + '</span>' +
 '<div class="btitle">' + esc(title) + (it.type === "posting" && it.internal ? '<span class="bint" title="Internal account name. Vendors never see this.">Internal</span>' : '') + '</div>' +
 (sub ? '<div class="bsub">' + sub + '</div>' : '') +
 (it.type !== "posting" && it.type !== "ticket" && it.summary ? '<div class="bsum' + (it.urgent ? ' urgent' : '') + '">' + esc(it.summary) + '</div>' : '') +
@@ -2096,7 +2155,7 @@ var sc = alScope(), tile = alTile();
 var byType = {};
 sc.open.forEach(function(it){
 if(it.type === "ticket" || it.status) return;
-if(tile !== "all" && alBucket(it) !== tile) return;
+if(!alInTile(it, tile)) return;
 (byType[it.type] = byType[it.type] || []).push(it.key);
 });
 Object.keys(byType).forEach(function(tp){ alMark(byType[tp], (AL.statuses[tp] || ["Handled"])[0], t); });
