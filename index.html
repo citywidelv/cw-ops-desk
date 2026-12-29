@@ -1823,8 +1823,45 @@ receipt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width
 none:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>',
 warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17v1"/></svg>'
 };
-/* Contact and open links for one item. Email carries a subject built from the vendor-facing
-title only. The internal account name never goes into a mailto. */
+/* Dec 29 2026 (asked by Robert Krause): the Email button on a night manager report fills in
+the subject, short account name plus the issue, like "CFS Peak - supplies needed". Our own
+gocitywide.com addresses only, because it carries the account name. */
+var AL_SHORT = [[/^Center for Sight\b/i, "CFS"], [/^Proud Moments ABA\b/i, "Proud Moments"], [/^Jackson Physical Therapy\b/i, "Jackson PT"]];
+function alShortName(s){
+var n = String(s || "").replace(/\s*\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+AL_SHORT.forEach(function(p){ n = n.replace(p[0], p[1]); });
+n = n.replace(/,?\s+(LLC|Inc|PC|Corp)\.?(?=\s|$)/gi, "")
+.replace(/\s*-\s*Las Vegas(, NV)?$/i, "")
+.replace(/\s+LV\s*-\s*\d+$/i, "").replace(/(\s+-\s+\d+)+(?=\s+-|$)/g, "")
+.replace(/\s+(Dr|Rd|Ct|St|Ave|Blvd|Pkwy)\.?$/i, "")
+.replace(/(\s+[-\u2013])+\s+/g, " ").replace(/[\s,-]+$/, "").trim();
+return n || String(s || "").trim();
+}
+var AL_TOPICS = [
+[/VIOLATION REQUESTED/, "violation requested"],
+[/\bcomplain/i, "client complaint"],
+[/\balarm\b/i, "alarm issue"],
+[/\b(flood|leak)/i, "water leak"],
+[/\b(broken|repair|adjusted|hardware|new|not functioning)\b[^.]{0,60}dispenser|dispenser[^.]{0,60}\b(broken|repair|adjusted|not functioning|not stay|barely)\b/i, "dispenser issue"],
+[/\bcoming off\b|\bbroken\b|\bdamaged?\b/i, "repair needed"],
+[/(Building|Crew) needs:|\bsuppl(y|ies)\b|\brestock|\btoilet paper\b|\bpaper towels\b|\bmultifolds?\b|\bhand soap\b|\btrash bags\b|\bbatteries\b/i, "supplies needed"],
+[/standard not met|\bnot (being )?clean(ed|ing)\b|\bstreaky\b|\bdirty\b|\bdiscrepanc/i, "cleaning issue"],
+[/\bis charged for\b/i, "vendor charge"],
+[/Crew out of uniform/i, "crew uniform"],
+[/Background check needed/i, "background check"]
+];
+function alNightSubject(it){
+if(!it.about || !/@gocitywide\.com$/i.test(String(it.email || "").trim())) return "";
+var t = String(it.summary || ""), hit = [];
+AL_TOPICS.forEach(function(p){
+if(hit.length > 1 || !p[0].test(t)) return;
+if(p[1] === "repair needed" && hit.indexOf("dispenser issue") > -1) return;
+hit.push(p[1]);
+});
+return alShortName(it.about) + " - " + (hit.join(", ") || "night report follow up");
+}
+/* Contact and open links for one item. Vendor emails carry a subject built from the vendor-facing
+title only. The internal account name never goes into a mailto to a vendor. */
 function alContact(it){
 var out = [];
 if(it.type === "ticket" && it.ticket){
@@ -1833,7 +1870,7 @@ if(it.link) out.push('<a class="aact" href="' + esc(it.link) + '">' + AL_ICON.op
 return out;
 }
 if(it.email){
-var subj = it.type === "response" && it.about ? "City Wide: your reply on " + it.about : "";
+var subj = it.type === "response" && it.about ? "City Wide: your reply on " + it.about : it.type === "night" ? alNightSubject(it) : "";
 out.push('<a class="aact" href="mailto:' + esc(it.email) + (subj ? '?subject=' + encodeURIComponent(subj) : '') + '">' + AL_ICON.mail + 'Email</a>');
 }
 if(it.phone){
