@@ -1605,25 +1605,42 @@ window.addEventListener("focus", function(){ if(!AL.rp) alLoad(false); });
 AL.timer = setInterval(function(){ if(!document.hidden && !AL.rp) alLoad(false); }, 90000);
 }
 /* Dec 29 2026: a night report can come in without the night manager's email, because the inspection
-form remembers the name the phone saved. Fill it from the Staff roster so Email shows. */
-var AL_NMKEY = "cwNightMgrs";
-function alNightEmails(){
-var need = AL.items.filter(function(it){ return it.type === "night" && !it.email && it.from; });
-if(!need.length) return;
-function fill(list){
-var hit = 0;
-need.forEach(function(it){
-var p = list.filter(function(x){ return x.email && String(x.name).trim().toLowerCase() === String(it.from).trim().toLowerCase(); })[0];
-if(p){ it.email = p.email; hit++; }
-});
-if(hit && !AL.rp) alRender();
+form remembers the name the phone saved. Fill it from the Staff roster so Email shows. The same
+list says who is copied on that email: the market's Director of Operations, or its General
+Manager where there is no director (asked by Robert Krause). Both follow the Staff roster. */
+var AL_NMKEY = "cwNightTeam";
+function alNightTeam(){
+if(!AL.team){ try{ AL.team = JSON.parse(localStorage.getItem(AL_NMKEY) || "null"); }catch(e){} }
+return AL.team && AL.team.p && AL.team.d ? AL.team : null;
 }
-try{ var c = JSON.parse(localStorage.getItem(AL_NMKEY) || "null"); if(c && c.t && (Date.now() - c.t) < 6 * 36e5){ fill(c.p); return; } }catch(e){}
+function alNightCc(it){
+var t = alNightTeam();
+if(!t || !it.region) return "";
+function pick(role){ return t.d.filter(function(x){ return x.role === role && x.market === it.region && /@gocitywide\.com$/i.test(x.email || ""); })[0]; }
+var d = pick("Director of Operations") || pick("General Manager");
+return d ? d.email : "";
+}
+function alNightEmails(){
+if(!AL.items.some(function(it){ return it.type === "night"; })) return;
+function fill(){
+var t = alNightTeam(); if(!t) return;
+AL.items.forEach(function(it){
+if(it.type !== "night" || it.email || !it.from) return;
+var p = t.p.filter(function(x){ return x.email && String(x.name).trim().toLowerCase() === String(it.from).trim().toLowerCase(); })[0];
+if(p) it.email = p.email;
+});
+if(!AL.rp) alRender();
+}
+var c = alNightTeam();
+if(c) fill();
+if(c && c.t && (Date.now() - c.t) < 6 * 36e5) return;
 alPost({ kind:"ni_context", market:"lv", lite:true }).then(function(r){
-if(!r || !r.ok || !r.night_managers) return;
-var p = r.night_managers.map(function(x){ return { name:x.name, email:x.email }; });
-try{ localStorage.setItem(AL_NMKEY, JSON.stringify({ t:Date.now(), p:p })); }catch(e){}
-fill(p);
+if(!r || !r.ok || !r.night_managers || !r.fsms) return;
+AL.team = { t:Date.now(),
+p:r.night_managers.map(function(x){ return { name:x.name, email:x.email }; }),
+d:r.fsms.map(function(x){ return { role:x.role, market:x.market, email:x.email }; }) };
+try{ localStorage.setItem(AL_NMKEY, JSON.stringify(AL.team)); }catch(e){}
+fill();
 }).catch(function(){});
 }
 function alLoad(manual){
@@ -1893,7 +1910,9 @@ return out;
 }
 if(it.email){
 var subj = it.type === "response" && it.about ? "City Wide: your reply on " + it.about : it.type === "night" ? alNightSubject(it) : "";
-out.push('<a class="aact" href="mailto:' + esc(it.email) + (subj ? '?subject=' + encodeURIComponent(subj) : '') + '">' + AL_ICON.mail + 'Email</a>');
+var cc = it.type === "night" ? alNightCc(it) : "";
+var q = (cc ? ['cc=' + esc(cc)] : []).concat(subj ? ['subject=' + encodeURIComponent(subj)] : []).join('&amp;');
+out.push('<a class="aact" href="mailto:' + esc(it.email) + (q ? '?' + q : '') + '">' + AL_ICON.mail + 'Email</a>');
 }
 if(it.phone){
 var digits = String(it.phone).replace(/[^\d+]/g, "");
