@@ -234,6 +234,10 @@ select{width:100%}
 var WEBHOOK = "https://script.google.com/macros/s/AKfycbzfNnrpidCbWB1DeUNgXvRhDFMQgApfpn-3C9GU45wMEHcJpWFl8ZQVo6PUBSRfEVfRdg/exec";
 var WHOKEY = "cwAlertsWho";      // the same "You are" the hub home uses
 var MAX_MB = 20;                 // most mailboxes refuse much over this once the photos are encoded
+var FIT_MB = 12;                 // photos are shrunk until the whole email is about this size or less
+var SIZES = [[1600, .82], [1280, .78], [1024, .72]];   // longest side in pixels, JPEG quality; first one that fits wins
+var EST = 600 * 1024;            // rough size of one photo after shrinking, for the count at the bottom
+var ASK_MB = 11;                 // the server stops adding photos past 14 MB a call, so ask for less than that
 var ALWAYS_CC = ["rkrause@gocitywide.com"];   // Robert (Director of Operations) is copied on every photo email (Robert, 2026-12-16)
 var BATCH = 6;                   // photos per lp_photos call
 var PRI = null;   // the account's JS Decision Maker from CRM, when the hub has one
@@ -316,12 +320,17 @@ function photoList(){
   return out;
 }
 function tally(){
-  var n = 0, bytes = 0;
-  photoList().forEach(function(p){ if(PICKED[p.id]){ n++; bytes += p.size || 0; } });
-  var big = bytes * 1.37 > MAX_MB * 1048576;
+  var n = 0, bytes = 0, fixed = 0;      // fixed = files the browser cannot shrink, such as HEIC
+  photoList().forEach(function(p){
+    if(!PICKED[p.id]) return;
+    n++;
+    if(canShrink(p)) bytes += Math.min(p.size || EST, EST); else fixed += p.size || 0;
+  });
+  bytes = Math.min(bytes * 1.37, FIT_MB * 1048576) + fixed * 1.37;
+  var big = fixed * 1.37 > MAX_MB * 1048576;
   var c = $("count");
   c.className = "count" + (big ? " warn" : "");
-  c.innerHTML = n + (n === 1 ? " photo" : " photos") + " picked<small>" + (n ? (big ? "Too big for one email. Pick fewer photos." : "About " + mb(bytes * 1.37) + " in the email") : "Tap a photo to pick it") + "</small>";
+  c.innerHTML = n + (n === 1 ? " photo" : " photos") + " picked<small>" + (n ? (big ? "Too big for one email. Pick fewer photos." : "About " + mb(bytes) + " in the email. Big photos are resized for you.") : "Tap a photo to pick it") + "</small>";
   $("openBtn").disabled = !n || big || !ONE || !ONE.recap.matched;
 }
 function drawMark(){
@@ -439,15 +448,72 @@ function buildEml(photos){
   L.push("");
   return L.join("\r\n");
 }
+/* ---------------- shrinking photos so they fit in an email (Robert, 2026-12-29) ---------------- */
+function canShrink(p){ return /^image\/(jpe?g|png|webp)$/i.test(p.type || "") || (!p.type && /\.(jpe?g|png|webp)$/i.test(p.name || "")); }
+function emailBytes(list){ return list.reduce(function(t, p){ return t + p.data.length * 1.03; }, 0); }
+function shrink(p, side, q, cb){
+  if(!canShrink(p)){ cb(p); return; }
+  var img = new Image();
+  img.onload = function(){
+    var out = p;
+    try{
+      var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, side / Math.max(w, h));   // never enlarges
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      var x = c.getContext("2d");
+      x.fillStyle = "#FFFFFF"; x.fillRect(0, 0, c.width, c.height);
+      x.imageSmoothingQuality = "high";
+      x.drawImage(img, 0, 0, c.width, c.height);     // the browser turns sideways phone photos upright here
+      var u = c.toDataURL("image/jpeg", q);
+      c.width = c.height = 0;
+      if(u.indexOf("data:image/jpeg;base64,") === 0){
+        var d = u.slice(23);
+        if(d.length > 1000 && d.length < p.data.length)
+          out = { id:p.id, name:String(p.name || "photo").replace(/\.(jpe?g|png|webp)$/i, "") + ".jpg", type:"image/jpeg", data:d };
+      }
+    }catch(e){}
+    cb(out);
+  };
+  img.onerror = function(){ cb(p); };                 // cannot be read here: send the original
+  img.src = "data:" + (p.type || "image/jpeg") + ";base64," + p.data;
+}
+function shrinkAll(list, size, cb){
+  var out = [], i = 0;
+  (function next(){
+    if(i >= list.length){ cb(out); return; }
+    shrink(list[i++], size[0], size[1], function(p){ out.push(p); next(); });
+  })();
+}
+function fit(list, step, cb){                         // step down until the email fits
+  if(step >= SIZES.length || emailBytes(list) <= FIT_MB * 1048576){ cb(list); return; }
+  shrinkAll(list, SIZES[step], function(l){ fit(l, step + 1, cb); });
+}
+function nextChunk(ids, i){                           // up to BATCH photos and ASK_MB, always at least one
+  var size = {}, n = 0, t = 0;
+  photoList().forEach(function(p){ size[p.id] = p.size || 0; });
+  while(i + n < ids.length && n < BATCH){
+    t += size[ids[i + n]] || 0;
+    if(n && t > ASK_MB * 1048576) break;
+    n++;
+  }
+  return ids.slice(i, i + n);
+}
 function fetchPhotos(ids, done, fail){
   var out = [], i = 0;
   (function next(){
-    if(i >= ids.length){ done(out); return; }
-    var chunk = ids.slice(i, i + BATCH);
+    if(i >= ids.length){
+      fit(out, 1, function(list){
+        if(emailBytes(list) > MAX_MB * 1048576){ fail("These photos are still too big for one email after resizing. Pick fewer photos."); return; }
+        done(list);
+      });
+      return;
+    }
+    var chunk = nextChunk(ids, i);
     say("oMsg", "Getting the photos, " + Math.min(i + chunk.length, ids.length) + " of " + ids.length + "...");
     post({ kind:"lp_photos", ids:chunk }, function(r){
       if(!r || !r.ok){ if(r && passFail(r)) return; fail((r && r.error) || "Could not get the photos. Try again."); return; }
-      out = out.concat(r.photos || []); i += BATCH; next();
+      if((r.photos || []).length !== chunk.length){ fail("Some photos did not come through. Try again."); return; }
+      shrinkAll(r.photos, SIZES[0], function(l){ out = out.concat(l); i += chunk.length; next(); });
     });
   })();
 }
