@@ -394,7 +394,7 @@ Type scale 12 / 13 / 15 / 16, 4px spacing grid, radius 8 / 12 / 14. */
 .abtn,.aact{font-family:inherit;font-size:13px;font-weight:700;border-radius:8px;padding:0 14px;cursor:pointer;min-height:44px;white-space:nowrap;border:1.5px solid var(--border);background:#fff;color:var(--black);display:inline-flex;align-items:center;gap:6px;text-decoration:none;line-height:1;transition:transform 90ms ease-out,background 120ms ease-out,color 120ms ease-out,border-color 120ms ease-out}
 .aact{color:var(--grey);border-color:var(--border)}
 .aact svg,.abtn svg{width:14px;height:14px;flex:none}
-.abtn.main{background:var(--black);border-color:var(--black);color:#fff}
+.abtn.main{background:var(--black);border-color:var(--black);color:#fff;padding-top:0;padding-bottom:0}
 .abtn.red,.aact.red{background:var(--red);border-color:var(--red);color:#fff}
 .abtn:active,.aact:active{transform:scale(.97)}
 .abtn[disabled],.undo[disabled]{opacity:.5;cursor:wait}
@@ -481,6 +481,8 @@ Type scale 12 / 13 / 15 / 16, 4px spacing grid, radius 8 / 12 / 14. */
 .acts{flex-direction:column;align-items:stretch;justify-content:flex-start}
 .acts .sep{display:none}
 .acts .cgrp,.acts .sgrp{justify-content:flex-start}
+.sgrp .abtn{flex:1 1 auto;justify-content:center;padding-left:10px;padding-right:10px}
+.ablk .bmain{padding-right:16px}
 .bside .bhint{text-align:left;max-width:none}
 .arep{grid-template-columns:1fr;gap:8px;padding:12px}
 .adone{text-align:left}
@@ -1621,12 +1623,12 @@ var d = pick("Director of Operations") || pick("General Manager");
 return d ? d.email : "";
 }
 function alNightEmails(){
-if(!AL.items.some(function(it){ return it.type === "night"; })) return;
+if(!AL.items.some(alFromNight)) return;
 function fill(){
 var t = alNightTeam(); if(!t) return;
 AL.items.forEach(function(it){
-if(it.type !== "night" || it.email || !it.from) return;
-var p = t.p.filter(function(x){ return x.email && String(x.name).trim().toLowerCase() === String(it.from).trim().toLowerCase(); })[0];
+if(!alFromNight(it) || it.email || !it.from) return;
+var p = t.p.filter(function(x){ return x.email && String(x.name).trim().toLowerCase() === String(it.nm || it.from).trim().toLowerCase(); })[0];
 if(p) it.email = p.email;
 });
 if(!AL.rp) alRender();
@@ -1695,16 +1697,19 @@ week:    { label:"All weekly",            sub:"Vendor replies, checklists, photo
 tickets: { label:"Work tickets",          sub:"Create the CRM work order, bill it", empty:["No work tickets.", "Finished tickets land here the moment a crew submits one."] },
 prop:    { label:"Property supplies",     sub:"The building needs stock",          empty:["No property supply reports.", "When a crew or night manager reports a building is out of something, it lands here."] },
 vend:    { label:"Vendor supplies",       sub:"Shop orders for their own kit",     empty:["No vendor shop orders.", "Orders vendors place on the Vendor Shop land here."] },
-night:   { label:"Night reports",         sub:"Night manager follow ups, supplies needed and complaints", empty:["No night reports.", "Night inspections that need a follow up land here."] },
+night:   { label:"Night reports",         sub:"Night manager follow ups, complaints and standards not met", empty:["No night reports.", "Night inspections that need a follow up land here."] },
 req:     { label:"Requests and issues",   sub:"Client requests, Ovation issues, vendor ledger changes", empty:["No requests or issues.", "Client work requests, Ovation reports and vendor ledger change requests land here."] },
 opp:     { label:"Opportunity responses", sub:"Vendors replying to postings",      empty:["No replies waiting.", "Vendor replies to open postings land here."] },
 checks:  { label:"Checklists and forms",  sub:"Ovation porter checklists to approve, forms to review", empty:["No checklists waiting.", "Ovation porter checklists and forms to review land here."] },
 photos:  { label:"Landscaping photos",    sub:"Weekly photos to send to the client", empty:["No photos waiting.", "Weekly landscaping photos land here."] },
-crew:    { label:"Background checks",     sub:"Night reports that only ask for a background check or uniform", empty:["No background checks waiting.", "Night reports that only need a background check or uniform land here."] }
+crew:    { label:"Background checks",     sub:"Names to check and crews out of uniform, from night reports", empty:["No background checks waiting.", "When a night report names someone with no background check, or a crew out of uniform, it lands here."] }
 };
 var AL_TYPE_BUCKET = { ticket:"tickets", workdone:"tickets", supply:"prop", shop:"vend", night:"night", workreq:"req", ovreport:"req", ovreported:"req", ledger:"req", posting:"opp", response:"opp", ovcheck:"checks", review:"checks", landphoto:"photos" };
 var AL_KIND = { response:"Vendor reply", supply:"Property supplies", shop:"Vendor shop order", posting:"Open posting", night:"Night manager report", workreq:"Client work request", workdone:"Completed work order (form)", review:"Form to review", ticket:"Work ticket", ovcheck:"Ovation porter checklist to approve", ovreport:"Ovation report or request", ovreported:"Ovation porter reported to the property", ledger:"Vendor ledger change request", landphoto:"Weekly landscaping photos" };
 var AL_VIEWKEY = "cwAlertsView", AL_TILEKEY = "cwAlertsTile2";
+/* Dec 29 2026 (Robert Krause and TJ): a night report that only asks for supplies arrives as type
+"supply" with nm = the night manager, one open item per building. keys lists every report behind it. */
+function alFromNight(it){ return it.type === "night" || !!it.nm; }
 /* A night report goes to the weekly list only when a background check or uniform is all it asks
 for (Alerts.gs alNight_ writes follow ups and supplies first). An unknown type or an urgent
 checklist, form or photo stays on the daily list so it is never tucked away. */
@@ -1909,8 +1914,8 @@ if(it.link) out.push('<a class="aact" href="' + esc(it.link) + '">' + AL_ICON.op
 return out;
 }
 if(it.email){
-var subj = it.type === "response" && it.about ? "City Wide: your reply on " + it.about : it.type === "night" ? alNightSubject(it) : "";
-var cc = it.type === "night" ? alNightCc(it) : "";
+var subj = it.type === "response" && it.about ? "City Wide: your reply on " + it.about : alFromNight(it) ? alNightSubject(it) : "";
+var cc = alFromNight(it) ? alNightCc(it) : "";
 var q = (cc ? ['cc=' + esc(cc)] : []).concat(subj ? ['subject=' + encodeURIComponent(subj)] : []).join('&amp;');
 out.push('<a class="aact" href="mailto:' + esc(it.email) + (q ? '?' + q : '') + '">' + AL_ICON.mail + 'Email</a>');
 }
@@ -1920,7 +1925,7 @@ out.push('<a class="aact" href="tel:' + esc(digits) + '">' + AL_ICON.phone + 'Ca
 }
 if(it.link){
 var lbl = it.type === "response" ? (/responses\.html/.test(it.link) ? "Open reply" : (/^Quoted\s/.test(it.summary || "") ? "Open quote" : "Open PDF"))
-: it.type === "landphoto" ? "Open the photos" : it.type === "posting" ? "Open replies page" : it.type === "ticket" ? "Open the billing queue" : it.type === "night" ? "Open report" : (it.type === "workreq" || it.type === "workdone" || it.type === "review") ? "Open submission" : it.type === "supply" ? "Open report" : it.type === "shop" ? "Open order" : it.type === "ovcheck" ? "Open checklist in review queue" : it.type === "ovreport" ? "Open in review queue" : it.type === "ovreported" ? "Open the checklist" : it.type === "ledger" ? "Open the request" : "Open sheet";
+: it.type === "landphoto" ? "Open the photos" : it.type === "posting" ? "Open replies page" : it.type === "ticket" ? "Open the billing queue" : it.type === "night" ? "Open report" : (it.type === "workreq" || it.type === "workdone" || it.type === "review") ? "Open submission" : it.type === "supply" ? (it.keys && it.keys.length > 1 ? "Open latest report" : "Open report") : it.type === "shop" ? "Open order" : it.type === "ovcheck" ? "Open checklist in review queue" : it.type === "ovreport" ? "Open in review queue" : it.type === "ovreported" ? "Open the checklist" : it.type === "ledger" ? "Open the request" : "Open sheet";
 out.push('<a class="aact" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + AL_ICON.open + esc(lbl) + '</a>');
 }
 var vio = alVioLink(it);
@@ -2252,6 +2257,8 @@ return;
 }
 var buttons = btn && btn.parentElement ? btn.parentElement.querySelectorAll("button") : [];
 Array.prototype.forEach.call(buttons, function(b){ b.disabled = true; });
+/* a supplies item can stand for several night reports: mark every one behind it */
+keys = keys.reduce(function(a, k){ var it = alItem(k); return a.concat(it && it.keys ? it.keys : [k]); }, []);
 alPost({ kind:"alerts_set", keys:keys, status:status, by:by }).then(function(r){
 if(!r || !r.ok){
 Array.prototype.forEach.call(buttons, function(b){ b.disabled = false; });

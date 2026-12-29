@@ -691,6 +691,7 @@ function detail(r, photos){
   }).join("") + '</div>' : '');
   h += grp("Problems", kv([
     ["FSM must handle first", r.fsm_action_needed === "Yes" ? (r.fsm_action_note || "Yes") : ""],
+    ["Note for the FSM, no alert sent", r.fsm_action_needed === "Yes" ? "" : r.fsm_action_note],
     ["What was wrong", r.score_note],
     ["Standard not met, and what was done", lines(r.standards_failed).map(function(l){ var p = l.split("|"); return p[0].trim() + (p[1] && p[1].trim() ? "\n   " + p.slice(1).join("|").trim() : ""); }).join("\n")],
     ["Fixed before leaving", r.issues_resolved === "Nothing to fix" ? "" : r.issues_resolved],
