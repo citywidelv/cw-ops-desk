@@ -475,7 +475,7 @@ function vdAppend_(data) {
     if (!key) return;
     if (seen[key]) { skipped.push(v.dba_name); return; }
     seen[key] = true;
-    v.vendor_id = 'V-' + ('000' + n).slice(-3);
+    v.vendor_id = 'V-' + (n < 100 ? ('000' + n).slice(-3) : String(n));   // never truncate past V-999 (duplicates, Dec 29 2026)
     n++;
     if (v.region !== undefined) v.region = vdRegion_(v.region);
     var tk = vdRegion_(v.region) === 'Northern Nevada' ? 'nnv' : 'lv';
