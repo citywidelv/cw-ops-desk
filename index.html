@@ -1598,7 +1598,7 @@ alRender();
 if(e.target.hasAttribute("data-rfwd")) AL.rp.fwd = e.target.checked;
 });
 var c = alCacheRead();
-if(c){ alApply(c.r); alSay("Showing the list from " + alAgo(c.t) + ". Checking for anything new..."); }
+if(c){ alApply(c.r); alNightEmails(); alSay("Showing the list from " + alAgo(c.t) + ". Checking for anything new..."); }
 else document.getElementById("albody").innerHTML = alSkeleton();
 alLoad(false);
 window.addEventListener("focus", function(){ if(!AL.rp) alLoad(false); });
