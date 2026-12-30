@@ -167,7 +167,7 @@ function picsHtml(r, big){
 }
 function card(r){
   var id = esc(r.id), open = !!ST.open[r.id], h = '<article class="rep' + (open ? ' open' : '') + '" id="r-' + id + '"><div class="rh"><h2>' + esc(r.property) + (isTest(r) ? '<span class="tag">Test</span>' : '') + (r.paid ? '<span class="tag">Paid</span>' : '') + '</h2><span class="when">' + esc(r.date) + ', ' + esc(r.arrive) + ' to ' + esc(r.depart) + '</span></div>' +
-    '<p class="sub">' + esc(r.address) + '</p><p class="sub">' + esc(r.company) + ', crew lead ' + esc(r.lead) + '. Report ' + id + '</p>' + nums(r);
+    '<p class="sub">' + esc(r.address) + '</p><p class="sub">' + esc(r.company) + (r.lead ? ', crew lead ' + esc(r.lead) : '') + '. Report ' + id + '</p>' + nums(r);
   if(r.flags.length) h += '<div class="warn"><b>Check before paying or billing</b><ul>' + r.flags.map(function(f){ return '<li>' + esc(plain(f)) + '</li>'; }).join("") + '</ul></div>';
   else if(!r.checkin) h += '<p class="fine" style="color:var(--grey)">Sent on the old form, so there was no check-in and no photos.</p>';
   else h += '<p class="fine">Location, times and photos are all here.</p>';
@@ -177,8 +177,8 @@ function card(r){
     (!r.status ? '<button class="btn" type="button" data-hold="' + id + '">Put on hold</button>' : '<button class="btn" type="button" data-set="" data-id="' + id + '">Reopen</button>') + '</div>';
   if(ST.hold === r.id) h += '<form class="holdbox" data-holdform="' + id + '"><label>What is the question?<input type="text" id="holdnote" maxlength="300" placeholder="Customer says nobody came"></label><button class="btn main" type="submit">Put on hold</button><button class="btn" type="button" data-nohold="1">Cancel</button></form>';
   if(open) h += '<div class="more"><h3>Photos</h3>' + picsHtml(r) + '<h3>Proof of the visit</h3>' + dl([["Checked in", [esc(r.checkin), a(r.map_in, "Map")].filter(Boolean).join(". "), 1], ["Checked out", [esc(r.checkout), a(r.map_out, "Map")].filter(Boolean).join(". "), 1], ["Why they went", r.reason], ["Who asked", r.asked], ["Spoke with", r.contact], ["Missing, and why", r.missing], ["Sent to us", r.received]]) +
-    '<h3>Work</h3>' + dl([["What they did", r.work], ["Areas", r.desc], ["Crew on site", r.crew], ["Time on site", r.onsite ? r.onsite + " hr" : ""], ["Notes", r.notes]]) +
-    '<h3>Vendor</h3>' + dl([["Phone", r.phone ? '<a href="tel:' + esc(r.phone.replace(/[^\d+]/g, "")) + '">' + esc(r.phone) + '</a>' : "", 1], ["Email", r.email ? '<a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>' : "", 1]]) +
+    '<h3>Work</h3>' + dl([["What they did", r.work], ["Times", r.desc], ["Crew on site", r.crew], ["Time on site", r.onsite ? r.onsite + " hr" : ""], ["Notes", r.notes]]) +
+    (r.phone || r.email ? '<h3>Vendor</h3>' + dl([["Phone", r.phone ? '<a href="tel:' + esc(r.phone.replace(/[^\d+]/g, "")) + '">' + esc(r.phone) + '</a>' : "", 1], ["Email", r.email ? '<a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>' : "", 1]]) : '') +
     '<div class="acts"><button class="btn" type="button" data-print="' + id + '">Print or save a customer copy</button></div><p class="sub">The customer copy leaves out the vendor, the warnings and our notes.</p></div>';
   return h + '</article>';
 }
@@ -224,7 +224,7 @@ function printCopy(id){
   loadPics(id).then(function(){
     $("proof").innerHTML = '<img class="logo" src="https://emailer.emfluence.com/clients/citywide/uploadedfiles/signature_logo.png" alt="City Wide Facility Solutions"><h1>Snow and Ice Service Report</h1><p>' + esc(r.property) + ', ' + esc(r.address) + '</p>' +
       '<h3>Visit</h3>' + dl([["Report number", r.id], ["Date of service", r.date], ["On site", r.arrive + " to " + r.depart], ["Checked in", r.checkin], ["Checked out", r.checkout], ["Snow on arrival", r.depth], ["Reason for visit", r.reason], ["Requested by", r.asked]]) +
-      '<h3>Work</h3>' + dl([["Work performed", r.work], ["Areas", r.desc], ["Crew on site", r.crew], ["Truck hours", r.truck], ["Shovel hours", r.shovel], ["Ice melt, 50 lb. bags", r.bags]]) + '<h3>Photos</h3>' + (r.folder ? picsHtml(r, 1) : "<p>None</p>");
+      '<h3>Work</h3>' + dl([["Work performed", r.work], ["Times", r.desc], ["Crew on site", r.crew], ["Truck hours", r.truck], ["Shovel hours", r.shovel], ["Ice melt, 50 lb. bags", r.bags]]) + '<h3>Photos</h3>' + (r.folder ? picsHtml(r, 1) : "<p>None</p>");
     var im = [].slice.call($("proof").querySelectorAll("img"));
     return Promise.race([Promise.all(im.map(function(i){ return i.complete ? 0 : new Promise(function(ok){ i.onload = i.onerror = ok; }); })), new Promise(function(ok){ setTimeout(ok, 8000); })]);
   }).then(function(){ var t = document.title; document.title = r.id + " " + r.property; window.print(); document.title = t; });

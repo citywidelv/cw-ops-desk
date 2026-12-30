@@ -72,6 +72,8 @@ function snowFlags_(d, t, now, dupes) {
     var late = (now.getTime() - left.getTime()) / 3600000;
     if (late > 4) f.push('SENT ' + snowDuration_(late) + ' AFTER THE VISIT');
   } catch (e2) {}
+  var ov = snowNum_(d.overlap_minutes);
+  if (ov > 0 && (snowNum_(d.headcount) || 0) <= (snowNum_(d.shovelers) || 0)) f.push('SAME PERSON BILLED FOR TRUCK AND HAND WORK FOR ' + ov + ' MIN');
   if (dupes.length) f.push('SAME VENDOR, ADDRESS AND DATE AS ' + dupes.join(', '));
   return f;
 }
@@ -98,6 +100,22 @@ function snowPhotos_(d, t, rid) {
   out.url = dir.getUrl();
   return out;
 }
+// kind snow_where: the form sends the check-in point, this sends back the street address, and the building name if a past report came from
+// the same address, so the crew does not type it. Never returns a list.
+function handleSnowWhere(d) {
+  var lat = snowNum_(d.lat), lng = snowNum_(d.lng);
+  if (lat == null || lng == null || lat < 38 || lat > 42.1 || lng < -120.8 || lng > -114) return { ok: false, error: 'Outside Northern Nevada' };
+  var key = 'snow_where_' + lat.toFixed(4) + '_' + lng.toFixed(4), cache = CacheService.getScriptCache(), hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  var g = Maps.newGeocoder().reverseGeocode(lat, lng), best = null;
+  (g.results || []).forEach(function (r) { if (!best && /^(street_address|premise|subpremise)$/.test((r.types || [])[0] || '')) best = r; });
+  if (!best) return { ok: false, error: 'No street address there' };
+  var out = { ok: true, address: String(best.formatted_address).replace(/, USA$/, ''), property: '' };
+  var sh = snowBook_().getSheetByName('Snow Reports'), n = sh ? sh.getLastRow() - 1 : 0, norm = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  if (n > 0) sh.getRange(2, 4, n, 6).getDisplayValues().some(function (r) { if (/^TEST( |$)/.test(r[0]) || norm(r[5]) !== norm(out.address)) return false; out.property = r[4]; return true; });
+  cache.put(key, JSON.stringify(out), 21600);
+  return out;
+}
 function handleSnowReport(d) {
   var t = { company: clean(d.company, 120), name: clean(d.name, 80), email: clean(d.email, 120), phone: clean(d.phone, 40), property: clean(d.property_name, 200), address: clean(d.address, 300),
     dateOfService: prettyDate(clean(d.date_of_service, 40)), arrive: prettyTime(clean(d.arrive_time, 20)), depart: prettyTime(clean(d.depart_time, 20)), onsite: clean(d.onsite_hours, 20), headcount: clean(d.headcount, 10),
@@ -106,8 +124,6 @@ function handleSnowReport(d) {
     depth: clean(d.snow_depth, 40), reason: clean(d.visit_reason, 60), asked: clean(d.asked_by, 160), contact: clean(d.site_contact, 160),
     missing: d.missing ? clean(d.missing, 120) + ': ' + clean(d.missing_reason, 400) : '', inAt: snowPhone_(d.checkin_time), outAt: snowPhone_(d.checkout_time), outMap: clean(d.checkout_map, 200), clientId: clean(d.client_id, 60) };
   if (!t.company) throw new Error('Company name is required');
-  if (!t.name) throw new Error('Crew lead name is required');
-  if (!t.email || t.email.indexOf('@') < 1) throw new Error('A valid email is required');
   if (!t.property) throw new Error('Property name is required');
   if (!t.address) throw new Error('Service address is required');
   if (!t.desc) throw new Error('Describe the work performed');
@@ -156,15 +172,15 @@ function sendSnowEmail(t, rid, photos) {
     '<tr><td style="padding:0 22px 4px;font-size:16px;font-weight:bold">Snow Service Report: ' + esc(t.property) + '</td></tr>' +
     '<tr><td style="padding:0 22px 10px;font-size:12px;color:' + GREY + '">' + esc(rid) + ' | Vendor pay is calculated from this report</td></tr>' +
     (flags.length ? '<tr><td style="padding:0 22px 10px"><div style="border:1px solid ' + RED + ';background:#FDF1F1;border-radius:8px;padding:12px 14px;font-size:13px;color:' + BLACK + '"><b>Check before paying or billing</b><br>' + flags.map(esc).join('<br>') + '</div></td></tr>' : '') +
-    box(fld('Property', t.property) + fld('Address', t.address) + fld('Vendor', t.company + ', ' + t.name + ', ' + t.phone) + fld('Date of Service', t.dateOfService) + fld('On Site', t.arrive + ' to ' + t.depart + ' (' + t.onsite + ' hrs)') + fld('Snow On Arrival', t.depth) + fld('Reason For Visit', t.reason) + fld('Who Asked', t.asked) + fld('Crew On Site', t.headcount) + fld('Work Performed', t.work) + fld('Areas', t.desc)) +
+    box(fld('Property', t.property) + fld('Address', t.address) + fld('Vendor', [t.company, t.name, t.phone].filter(String).join(', ')) + fld('Date of Service', t.dateOfService) + fld('On Site', t.arrive + ' to ' + t.depart + ' (' + t.onsite + ' hrs)') + fld('Snow On Arrival', t.depth) + fld('Reason For Visit', t.reason) + fld('Who Asked', t.asked) + fld('Crew On Site', t.headcount) + fld('Work Performed', t.work) + fld('Times', t.desc)) +
     head('Billable, by the actual-use rules') +
     box(fld('Truck Hours (plowing or spreading)', t.truckHours) + fld('People Shoveling', t.shovelers) + fld('Shovel Hours (all people)', t.shovelHours) + fld('Ice Melt Bags (50 lb.)', t.bags)) +
     head('Proof of service') +
     box(fld('Checked In', t.inAt) + fld('Checked Out', t.outAt) + fld('GPS', gps) + linksRow('Map', [t.map, t.outMap].filter(function (u) { return /^https:\/\/maps\.google\.com\//.test(u || ''); })) + fld('Photos', photos.before + ' before, ' + photos.after + ' after') + linksRow('Photo folder', photos.url ? [photos.url] : []) + fld('Spoke With', t.contact) + fld('Missing, and why', t.missing) + fld('Certified By Vendor', t.certified) + fld('Notes', t.notes)) +
-    '<tr><td style="padding:0 22px 24px;font-size:11px;color:' + GREY + '">Logged automatically in the <a href="' + snowBook_().getUrl() + '" style="color:' + RED + '">CW Snow Reports sheet</a>. See every report and its photos on the <a href="https://citywidelv.github.io/cw-ops-desk/snow-reports.html?r=' + rid + '" style="color:' + RED + '">Snow Reports page</a>. Reply to this email to reach the vendor directly. <span style="font-style:italic;font-weight:bold">GoCityWide.com</span></td></tr></table></div>';
+    '<tr><td style="padding:0 22px 24px;font-size:11px;color:' + GREY + '">Logged automatically in the <a href="' + snowBook_().getUrl() + '" style="color:' + RED + '">CW Snow Reports sheet</a>. See every report and its photos on the <a href="https://citywidelv.github.io/cw-ops-desk/snow-reports.html?r=' + rid + '" style="color:' + RED + '">Snow Reports page</a>.' + (t.email ? ' Reply to this email to reach the vendor directly.' : '') + ' <span style="font-style:italic;font-weight:bold">GoCityWide.com</span></td></tr></table></div>';
   var test = /^TEST( |$)/.test(t.company); // a company typed as "TEST ..." goes to TJ only, never the service desk
   var send = test ? function (tag, m) { MailApp.sendEmail(m); } : cwRemoteMail_;
-  send('snow_int', { to: test ? 'tjroberts@gocitywide.com' : RN_EMAIL, replyTo: t.email || RN_EMAIL, subject: (test ? '[TEST] ' : '') + subject, htmlBody: html,
+  send('snow_int', { to: test ? 'tjroberts@gocitywide.com' : RN_EMAIL, replyTo: t.email.indexOf('@') > 0 ? t.email : RN_EMAIL, subject: (test ? '[TEST] ' : '') + subject, htmlBody: html,
     body: 'Snow Report ' + rid + ' - ' + t.property + ' - Truck ' + t.truckHours + ' hrs - Shovel ' + t.shovelHours + ' hrs - ' + t.bags + ' bags' + (flags.length ? ' - CHECK: ' + flags.join('; ') : '') });
 }
 function prettyDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); if (!m) return s; var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return months[Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1]; }
