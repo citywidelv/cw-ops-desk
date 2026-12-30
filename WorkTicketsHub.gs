@@ -29,6 +29,8 @@
 //             drops off) plus billed / not-billable ones from the last 60 days
 //   wt_set    {ticket, status:'Billed'|'Not billable'|'', by, ref} -> {ok, ticket}
 //   wt_assign {ticket, fsm, by}                   -> {ok, ticket}
+//   wt_snow_list / wt_snow_photos {report} / wt_snow_set {report, status, by, note}
+//             the Snow Reports page (snow-reports.html), see the end of this file
 // ============================================================
 var WT_SHEET_ID_DEFAULT = '17awrIV6X-Ugaxkw0VLDIH8WVpJ51Ux_5ntNxHu2tzBg'; // CW Maintenance Work Tickets
 var WT_TAB = 'Work Tickets';
@@ -43,6 +45,9 @@ function wtDispatch(d) {
     if (kind === 'wt_list') return _json(wtList_(d));
     if (kind === 'wt_set') return _json(wtSet_(d));
     if (kind === 'wt_assign') return _json(wtAssign_(d));
+    if (kind === 'wt_snow_list') return _json(wtSnowList_());
+    if (kind === 'wt_snow_photos') return _json(wtSnowPhotos_(d));
+    if (kind === 'wt_snow_set') return _json(wtSnowSet_(d));
   } catch (e) {
     return _json({ ok: false, error: String(e && e.message || e) });
   }
@@ -113,6 +118,7 @@ function wtRow_(vals, col, rowNo) {
     checked_by: alStr_(g('Checked By')), feedback: alStr_(g('Client Feedback')),
     billing_notes: alStr_(g('Billing Notes')), notes: alStr_(g('Notes')),
     fsm: fsm,
+    market: alStr_(g('Market')),   // Dec 4 2026: picked first on the ticket form (Las Vegas | Northern Nevada)
     done: done, done_status: doneStatus,
     billed_by: alStr_(g('Billed By')), billed_at: alIso_(billedAt), billed_nice: alNice_(billedAt), ref: alStr_(g('Billing Ref')),
     assigned_by: alStr_(g('Assigned By')), assigned_at: alIso_(assignedAt), assigned_nice: alNice_(assignedAt)
@@ -144,7 +150,7 @@ function wtStampOwners_(sh, h, tickets) {
   if (!idx || !idx.accts.length) return;
   need.forEach(function (t) {
     var m = null;
-    try { m = afMatch_(t.property, '', idx); } catch (e) { m = null; }
+    try { m = afMatch_(t.property, t.market || '', idx); } catch (e) { m = null; }   // Dec 4 2026: match inside the ticket's market
     if (!m || !m.acct || !m.acct.fsm) return;
     t.fsm = m.acct.fsm; t.account = m.acct.name;
     try {
@@ -264,7 +270,7 @@ function wtAlertItems_() {
   all.tickets.forEach(function (t) {
     if (t.done) return;
     var k = t.fsm || '';
-    var region = k && FSM_ROSTER[k] ? FSM_ROSTER[k].region : '';
+    var region = k && FSM_ROSTER[k] ? FSM_ROSTER[k].region : (t.market || '');   // Dec 4 2026: unassigned tickets keep their market
     var bits = [];
     if (t.task) bits.push(t.task);
     if (t.hours) bits.push(t.hours + (String(t.hours) === '1' ? ' hour' : ' hours'));
@@ -286,4 +292,72 @@ function wtAlertItems_() {
     });
   });
   return items;
+}
+
+// ------------------------------------------------------------ snow reports -----
+// Dec 30 2026. Page: cw-ops-desk/snow-reports.html. Reports are written by the satellite script
+// (WorkTicketsSnow.gs) into the CW Snow Reports book. This side reads them and writes only
+// Status, Checked By, Checked At and Check Note. The Paid? box stays with accounting on the sheet.
+var WT_SNOW_BOOK = '1hoeWUmO4l881SbrPfC28M-R0uLeslT3i48nqDv4VXAs';
+var WT_SNOW_STATUS = ['Checked', 'On hold'];
+function wtSnowOpen_() {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SNOW_SHEET_ID') || WT_SNOW_BOOK);
+  var sh = ss.getSheetByName('Snow Reports');
+  if (!sh) throw new Error('Snow Reports tab not found');
+  var col = {};
+  sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].forEach(function (x, i) { var k = alStr_(x); if (k && col[k] === undefined) col[k] = i; });
+  return { ss: ss, sh: sh, col: col };
+}
+function wtSnowRow_(v, c) {
+  function g(k) { return c[k] === undefined ? '' : alStr_(v[c[k]]); }
+  var st = g('Status');
+  return {
+    id: g('Report #'), received: g('Received'), received_iso: alIso_(alDate_(g('Received'))), company: g('Company'), lead: g('Crew Lead'), email: g('Email'), phone: g('Phone'),
+    property: g('Property'), address: g('Address'), date: g('Date of Service'), arrive: g('Arrived'), depart: g('Departed'), onsite: g('On-Site Hours'),
+    crew: g('Headcount'), work: g('Work Performed'), desc: g('Description'), truck: g('Truck Hours'), shovelers: g('People Shoveling'), shovel: g('Shovel Hours'), bags: g('Ice Melt Bags'),
+    map_in: g('Map Link'), map_out: g('Check-Out Map'), checkin: g('Checked In'), checkout: g('Checked Out'), depth: g('Snow On Arrival'), reason: g('Reason For Visit'), asked: g('Who Asked'),
+    contact: g('Spoke With'), notes: g('Notes'), missing: g('Missing And Why'), flags: g('Check Before Paying').split(/\n+/).filter(String),
+    before: g('Before Photos'), after: g('After Photos'), folder: g('Photo Folder'),
+    paid: g('Paid?').toUpperCase() === 'TRUE', status: WT_SNOW_STATUS.indexOf(st) >= 0 ? st : '', by: g('Checked By'), at: g('Checked At'), note: g('Check Note')
+  };
+}
+function wtSnowList_() {
+  var b = wtSnowOpen_(), n = b.sh.getLastRow() - 1, out = [];
+  if (n > 0) b.sh.getRange(2, 1, n, b.sh.getLastColumn()).getDisplayValues().forEach(function (v) { var r = wtSnowRow_(v, b.col); if (r.id) out.push(r); });
+  out.sort(function (x, y) { return y.received_iso.localeCompare(x.received_iso); });
+  return { ok: true, reports: out, roster: alRoster_(), sheet_url: b.ss.getUrl() + '#gid=' + b.sh.getSheetId() };
+}
+function wtSnowFind_(b, id) {
+  var n = b.sh.getLastRow() - 1;
+  if (!id || n < 1) return 0;
+  var ids = b.sh.getRange(2, b.col['Report #'] + 1, n, 1).getDisplayValues();
+  for (var i = 0; i < n; i++) if (alStr_(ids[i][0]) === id) return i + 2;
+  return 0;
+}
+function wtSnowOne_(b, row) { return wtSnowRow_(b.sh.getRange(row, 1, 1, b.sh.getLastColumn()).getDisplayValues()[0], b.col); }
+function wtSnowPhotos_(d) {
+  var b = wtSnowOpen_(), row = wtSnowFind_(b, alStr_(d.report));
+  if (!row) return { ok: false, error: 'That report is not on the sheet any more.' };
+  var m = /[-\w]{25,}/.exec(wtSnowOne_(b, row).folder), out = [];
+  if (m) for (var it = DriveApp.getFolderById(m[0]).getFiles(); it.hasNext();) { var f = it.next(); out.push({ id: f.getId(), name: f.getName(), about: f.getDescription() || '' }); }
+  out.sort(function (x, y) { var p = /_before_/.test(x.name) ? 0 : 1, q = /_before_/.test(y.name) ? 0 : 1; return p - q || x.name.localeCompare(y.name); });
+  return { ok: true, photos: out };
+}
+function wtSnowSet_(d) {
+  var status = alStr_(d.status), by = alStr_(d.by).slice(0, 60), note = alStr_(d.note).slice(0, 300).replace(/^[=+@]+/, '');
+  if (status && WT_SNOW_STATUS.indexOf(status) < 0) return { ok: false, error: 'Unknown status ' + status };
+  if (!by) return { ok: false, error: 'Pick your name first so the team can see who checked it.' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var b = wtSnowOpen_(), row = wtSnowFind_(b, alStr_(d.report));
+    if (!row) return { ok: false, error: 'That report is not on the sheet any more.' };
+    var put = function (k, v) { if (b.col[k] === undefined) throw new Error('Column ' + k + ' is missing on the snow sheet'); b.sh.getRange(row, b.col[k] + 1).setValue(v); };
+    var when = Utilities.formatDate(new Date(), AL_TZ, 'MMM d, yyyy h:mm a');
+    put('Checked By', by); put('Checked At', when);
+    put('Check Note', status ? note : 'Reopened by ' + by);
+    put('Status', status || 'New');
+    SpreadsheetApp.flush();
+    return { ok: true, report: wtSnowOne_(b, row) };
+  } finally { lock.releaseLock(); }
 }

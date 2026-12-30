@@ -242,6 +242,11 @@ window.CW_NAV = {
        "href": "work-order.html"
       },
       {
+       "label": "Snow Reports",
+       "href": "snow-reports.html",
+       "tag": "Queue"
+      },
+      {
        "label": "Snow Service Report",
        "href": "snow-report.html"
       },

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Snow Reports | City Wide Ops Hub</title>
+<!-- build 2026-12-30: the snow landing page for the team. Every Snow Service Report a vendor sends, with its
+     warnings, photos and maps, a check-off by name, and a printable copy with no internal notes for a customer.
+     Reads wt_snow_list / wt_snow_photos and writes wt_snow_set on the CW Team Portal Backend
+     (WorkTicketsHub.gs, team passcode). Deep links: ?r=<report number>, ?show=<check|hold|done|all> -->
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<style>
+:root{--red:#D22730;--red-dark:#A81E26;--red-soft:#FDF1F1;--black:#2D2A26;--grey:#636466;--light:#F5F5F5;--border:#E5E5E5;--line:#BDBBB8;--teal:#0B6C6E;--teal-soft:#E8F5F5}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:Verdana,'Liberation Sans','DejaVu Sans',Geneva,Tahoma,sans-serif;color:var(--black);background:var(--light);font-size:15px;line-height:1.55}
+button,input,select{font-family:inherit;color:inherit}
+a{color:var(--black);text-underline-offset:3px}
+::selection{background:var(--black);color:#fff}
+:focus-visible{outline:3px solid var(--black);outline-offset:2px}
+.head{background:#fff;border-bottom:1px solid var(--border)}
+.head .bar{max-width:1000px;margin:0 auto;padding:8px 20px;min-height:60px;display:flex;align-items:center;gap:12px}
+.head img{height:36px;width:auto;flex:none}
+.head .who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--grey)}
+select,input[type=search],input[type=text]{font-size:16px;border:1px solid var(--grey);border-radius:6px;padding:9px 12px;min-height:44px;background:#fff;caret-color:var(--red)}
+.head select{font-size:13px;max-width:180px}
+.head select.need{border-color:var(--red)}
+.head a{font-size:13px;font-weight:700;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center}
+.top{background:#fff;border-bottom:1px solid var(--border)}
+.top .in{max-width:1000px;margin:0 auto;padding:32px 20px 28px;display:flex;gap:24px 48px;align-items:flex-end;flex-wrap:wrap}
+.top .say1{flex:1 1 420px}
+h1{font-size:28px;line-height:1.2;text-wrap:balance}
+.top p{color:var(--grey);margin-top:10px;max-width:60ch;text-wrap:pretty}
+.top .go{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid var(--grey);background:#fff;color:var(--black);font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--black);background:var(--light)}
+.btn.main{background:var(--black);border-color:var(--black);color:#fff}
+.btn.main:hover{background:#45413b}
+.btn[disabled]{opacity:.55;cursor:wait}
+.btn svg{width:16px;height:16px;flex:none}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 20px 64px}
+.tools{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid transparent;background:none;font-size:13px;cursor:pointer;color:var(--black)}
+.tabs button:hover{background:#fff}
+.tabs button[aria-pressed=true]{background:#fff;border-color:var(--black);font-weight:700}
+.tabs b{font-variant-numeric:tabular-nums;margin-left:4px}
+.find{margin-left:auto;display:flex;gap:8px;flex:1 1 280px;max-width:420px}
+.find input{flex:1;min-width:0;width:100%}
+.say{font-size:12px;color:var(--grey);margin:10px 0 12px;min-height:18px}
+.err{color:var(--red-dark);font-weight:700}
+.rep{background:#fff;border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:14px}
+.rep.open{border-color:var(--line)}
+.rh{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+.rep h2{font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.when{font-size:15px;font-weight:700}
+.sub{font-size:13px;color:var(--grey);margin-top:2px;overflow-wrap:anywhere}
+.nums{display:flex;flex-wrap:wrap;gap:10px 32px;margin-top:14px;font-size:13px}
+.nums div{color:var(--grey)}
+.nums strong{display:block;color:var(--black);font-size:17px;font-variant-numeric:tabular-nums}
+.warn{margin-top:14px;background:var(--red-soft);border:1px solid var(--red);border-radius:8px;padding:12px 14px;font-size:13px}
+.warn ul{margin:4px 0 0 18px}
+.fine{margin-top:14px;font-size:13px;color:var(--teal);font-weight:700}
+.state{margin-top:14px;font-size:13px;background:var(--teal-soft);border-radius:8px;padding:10px 14px}
+.state.hold{background:var(--light);border:1px solid var(--line)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.more{border-top:1px solid var(--border);margin-top:18px;padding-top:16px}
+.more h3{font-size:15px;margin:18px 0 8px}
+.more h3:first-child{margin-top:0}
+dl{display:grid;grid-template-columns:170px 1fr;gap:6px 16px;font-size:13px}
+dt{color:var(--grey)}
+dd{overflow-wrap:anywhere;white-space:pre-wrap}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.pics figure{font-size:12px;color:var(--grey)}
+.pics a{display:block}
+.pics img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:var(--light);border:1px solid var(--border);border-radius:8px;margin-bottom:4px}
+.holdbox{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:12px;background:var(--light);border-radius:8px;padding:14px}
+.holdbox label{flex:1 1 260px;font-size:13px;font-weight:700}
+.holdbox input{display:block;width:100%;margin-top:4px}
+.tag{font-size:12px;font-weight:700;background:var(--light);border:1px solid var(--line);border-radius:6px;padding:1px 8px;margin-left:8px;white-space:nowrap}
+.empty{background:#fff;border:1px solid var(--border);border-radius:12px;padding:36px 24px;text-align:center;color:var(--grey);font-size:13px}
+.empty b{display:block;color:var(--black);font-size:17px;margin-bottom:6px}
+.foot{border-top:1px solid var(--border);background:#fff;font-size:12px;color:var(--grey)}
+.foot div{max-width:1000px;margin:0 auto;padding:18px 20px;display:flex;gap:8px 16px;flex-wrap:wrap}
+.foot i{margin-left:auto;font-weight:700}
+#proof{display:none}
+@media(max-width:620px){.head .who label{display:none}.head .bar{padding:8px 14px;gap:8px}.head img{height:28px;max-width:36vw;object-fit:contain}.head select{max-width:128px}.top .in{padding:24px 16px}.wrap{padding:16px 12px 48px}.rep{padding:16px}.top .go,.top .go .btn{width:100%}.find{max-width:none;margin-left:0}dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:8px}.pics{grid-template-columns:1fr 1fr}}
+@media print{body{background:#fff;font-size:12px}body>*:not(#proof){display:none!important}#proof{display:block}#proof h1{font-size:21px;margin:16px 0 2px}#proof h3{font-size:15px;margin:16px 0 6px}#proof img.logo{height:36px}#proof figure,#proof dl{break-inside:avoid}.pics{grid-template-columns:1fr 1fr}}
+@media(max-width:360px){.head img{max-width:28vw}.head select{max-width:112px}}
+</style>
+<link rel="stylesheet" href="https://citywidelv.github.io/cw-base.css">
+<script src="https://citywidelv.github.io/cw-ops-desk/cw-auth.js"></script>
+<script>/* Internal tool. One team unlock per device (cw-auth.js). No passcode box here. */
+(function(){ if(!window.CWAuth) return;
+  var p = CWAuth.require({hub:"ops"}); if(!p){ document.documentElement.style.visibility="hidden"; return; } })();
+</script>
+</head>
+<body>
+<header class="head"><div class="bar">
+<img src="https://emailer.emfluence.com/clients/citywide/uploadedfiles/signature_logo.png" alt="City Wide Facility Solutions">
+<span class="who"><label for="who">You are</label><select id="who" aria-label="You are"><option value="">Pick your name</option></select></span>
+<a href="index.html">Ops Hub</a>
+</div></header>
+
+<section class="top"><div class="in">
+<div class="say1"><h1>Snow reports</h1>
+<p>Every snow visit a vendor reports in Northern Nevada, with times, location and photos. Look here before a snow invoice is paid or billed, and when a customer questions a visit.</p></div>
+<div class="go">
+<button class="btn main" id="copylink" type="button">Copy the form link for a vendor</button>
+<a class="btn" href="https://citywidelv.github.io/cw-vendor-hub/snow-report.html" target="_blank" rel="noopener">Open the form</a>
+</div></div></section>
+
+<main class="wrap">
+<div class="tools">
+<div class="tabs" id="tabs" role="group" aria-label="Which reports to show"></div>
+<div class="find"><input type="search" id="q" aria-label="Search snow reports" placeholder="Customer, vendor, date or report number" autocomplete="off"><button class="btn" id="refresh" type="button">Refresh</button></div>
+</div>
+<div class="say" id="say" role="status"></div>
+<div id="list"></div>
+</main>
+<footer class="foot"><div><b>City Wide Facility Solutions</b><span>Northern Nevada</span><a id="sheetlink" href="#" target="_blank" rel="noopener" hidden>Open the sheet</a><i>GoCityWide.com</i></div></footer>
+<div id="proof"></div>
+
+<script>
+"use strict";
+var FORM = "https://citywidelv.github.io/cw-vendor-hub/snow-report.html";
+var WEBHOOK = (window.CWAuth && CWAuth.WEBHOOK) || "", WHOKEY = "cwAlertsWho", CACHE = "cwSnowDesk";
+var ST = { reps:[], roster:[], show:"check", q:"", open:{}, pics:{}, hold:"", loaded:false, busy:false };
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function link(u){ return /^https:\/\//.test(u || "") ? esc(u) : ""; }
+function who(){ try{ return localStorage.getItem(WHOKEY) || ""; }catch(e){ return ""; } }
+function whoName(){ var k = who(), f = ST.roster.filter(function(x){ return x.key === k; })[0]; return f ? f.name : (k === "other" ? "Someone else" : ""); }
+function say(m, bad){ var s = $("say"); s.textContent = m || ""; s.className = "say" + (bad ? " err" : ""); }
+function post(b){ b.passcode = CWAuth.get(); return fetch(WEBHOOK, { method:"POST", headers:{ "Content-Type":"text/plain" }, body:JSON.stringify(b) }).then(function(r){ return r.json(); }).then(function(r){ if(r && !r.ok && r.error && CWAuth.isPassError(r.error)) CWAuth.locked("ops", r.error); return r; }); }
+function find(id){ return ST.reps.filter(function(r){ return r.id === id; })[0]; }
+function isTest(r){ return /^TEST( |$)/.test(r.company); }
+function plain(f){ f = String(f).toLowerCase(); f = f.replace(/\b(am|pm|snow-[\d-]+)\b/g, function(m){ return m.toUpperCase(); }).replace(/asked by (.*)$/, function(m, n){ return "asked by " + n.replace(/\b[a-z]/g, function(c){ return c.toUpperCase(); }); }); return f.charAt(0).toUpperCase() + f.slice(1); }
+function pick(show){ return ST.reps.filter(function(r){ return show === "all" || (show === "check" && !r.status && !isTest(r)) || (show === "hold" && r.status === "On hold") || (show === "done" && r.status === "Checked"); }); }
+
+function tabs(){
+  $("tabs").innerHTML = [["check","To check"],["hold","On hold"],["done","Checked"],["all","All"]].map(function(t){
+    return '<button type="button" data-show="' + t[0] + '" aria-pressed="' + (ST.show === t[0] && !ST.q) + '">' + t[1] + ' <b>' + (ST.loaded ? pick(t[0]).length : "") + '</b></button>'; }).join("");
+}
+function fillWho(){
+  var cur = who();
+  $("who").innerHTML = '<option value="">Pick your name</option>' + ST.roster.map(function(f){ return '<option value="' + esc(f.key) + '"' + (f.key === cur ? " selected" : "") + '>' + esc(f.name) + '</option>'; }).join("") + '<option value="other"' + (cur === "other" ? " selected" : "") + '>Someone else</option>';
+  if(cur) $("who").classList.remove("need");
+}
+function dl(rows){ return '<dl>' + rows.filter(function(r){ return r[1]; }).map(function(r){ return '<dt>' + r[0] + '</dt><dd>' + (r[2] ? r[1] : esc(r[1])) + '</dd>'; }).join("") + '</dl>'; }
+function a(u, t){ u = link(u); return u ? '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>' : ""; }
+function nums(r){
+  var n = [["Truck", (r.truck || "0") + " hr"], ["Shovel", (r.shovel || "0") + " hr" + (Number(r.shovelers) ? ", " + r.shovelers + (r.shovelers === "1" ? " person" : " people") : "")], ["Ice melt", (r.bags || "0") + (r.bags === "1" ? " bag" : " bags")]];
+  if(r.depth) n.push(["Snow on arrival", r.depth]);
+  return '<div class="nums">' + n.map(function(x){ return '<div>' + x[0] + '<strong>' + esc(x[1]) + '</strong></div>'; }).join("") + '</div>';
+}
+function picsHtml(r, big){
+  var p = ST.pics[r.id];
+  if(!r.folder) return '<p class="sub">No photos came with this report.</p>';
+  if(!p) return '<p class="sub">Loading photos...</p>';
+  if(p === "bad") return '<p class="sub">The photos did not load. ' + a(r.folder, "Open the photo folder") + '</p>';
+  return '<div class="pics">' + p.map(function(f){ var s = /_before_/.test(f.name) ? "Before" : "After", img = '<img src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&amp;sz=w' + (big ? 1200 : 800) + '" alt="' + s + ' photo at ' + esc(r.property) + '">';
+    return '<figure>' + (big ? img : '<a href="https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/view" target="_blank" rel="noopener">' + img + '</a>') + '<figcaption>' + s + (f.about && !big ? '. ' + esc(f.about) : '') + '</figcaption></figure>'; }).join("") + '</div>';
+}
+function card(r){
+  var id = esc(r.id), open = !!ST.open[r.id], h = '<article class="rep' + (open ? ' open' : '') + '" id="r-' + id + '"><div class="rh"><h2>' + esc(r.property) + (isTest(r) ? '<span class="tag">Test</span>' : '') + (r.paid ? '<span class="tag">Paid</span>' : '') + '</h2><span class="when">' + esc(r.date) + ', ' + esc(r.arrive) + ' to ' + esc(r.depart) + '</span></div>' +
+    '<p class="sub">' + esc(r.address) + '</p><p class="sub">' + esc(r.company) + ', crew lead ' + esc(r.lead) + '. Report ' + id + '</p>' + nums(r);
+  if(r.flags.length) h += '<div class="warn"><b>Check before paying or billing</b><ul>' + r.flags.map(function(f){ return '<li>' + esc(plain(f)) + '</li>'; }).join("") + '</ul></div>';
+  else if(!r.checkin) h += '<p class="fine" style="color:var(--grey)">Sent on the old form, so there was no check-in and no photos.</p>';
+  else h += '<p class="fine">Location, times and photos are all here.</p>';
+  if(r.status) h += '<div class="state' + (r.status === "On hold" ? ' hold' : '') + '"><b>' + (r.status === "On hold" ? 'On hold' : 'Checked') + '</b> by ' + esc(r.by) + (r.at ? ', ' + esc(r.at) : '') + (r.note ? '. ' + esc(r.note) : '') + '</div>';
+  h += '<div class="acts">' + (r.status !== "Checked" ? '<button class="btn main" type="button" data-set="Checked" data-id="' + id + '">Mark checked</button>' : '') +
+    '<button class="btn" type="button" data-open="' + id + '" aria-expanded="' + open + '">' + (open ? 'Hide details' : 'See photos and details') + '</button>' +
+    (!r.status ? '<button class="btn" type="button" data-hold="' + id + '">Put on hold</button>' : '<button class="btn" type="button" data-set="" data-id="' + id + '">Reopen</button>') + '</div>';
+  if(ST.hold === r.id) h += '<form class="holdbox" data-holdform="' + id + '"><label>What is the question?<input type="text" id="holdnote" maxlength="300" placeholder="Customer says nobody came"></label><button class="btn main" type="submit">Put on hold</button><button class="btn" type="button" data-nohold="1">Cancel</button></form>';
+  if(open) h += '<div class="more"><h3>Photos</h3>' + picsHtml(r) + '<h3>Proof of the visit</h3>' + dl([["Checked in", [esc(r.checkin), a(r.map_in, "Map")].filter(Boolean).join(". "), 1], ["Checked out", [esc(r.checkout), a(r.map_out, "Map")].filter(Boolean).join(". "), 1], ["Why they went", r.reason], ["Who asked", r.asked], ["Spoke with", r.contact], ["Missing, and why", r.missing], ["Sent to us", r.received]]) +
+    '<h3>Work</h3>' + dl([["What they did", r.work], ["Areas", r.desc], ["Crew on site", r.crew], ["Time on site", r.onsite ? r.onsite + " hr" : ""], ["Notes", r.notes]]) +
+    '<h3>Vendor</h3>' + dl([["Phone", r.phone ? '<a href="tel:' + esc(r.phone.replace(/[^\d+]/g, "")) + '">' + esc(r.phone) + '</a>' : "", 1], ["Email", r.email ? '<a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>' : "", 1]]) +
+    '<div class="acts"><button class="btn" type="button" data-print="' + id + '">Print or save a customer copy</button></div><p class="sub">The customer copy leaves out the vendor, the warnings and our notes.</p></div>';
+  return h + '</article>';
+}
+function render(){
+  tabs();
+  var q = ST.q.trim().toLowerCase(), l = q ? ST.reps.filter(function(r){ return [r.id, r.property, r.address, r.company, r.lead, r.date, r.asked, r.note].join(" ").toLowerCase().indexOf(q) >= 0; }) : pick(ST.show), h;
+  if(!ST.loaded) h = '<div class="empty"><b>Loading snow reports</b></div>';
+  else if(l.length) h = l.map(card).join("");
+  else if(q) h = '<div class="empty"><b>No report matches "' + esc(ST.q.trim()) + '"</b>If the vendor billed for that visit, the report is missing. The vendor owner can still send one.</div>';
+  else if(!ST.reps.length) h = '<div class="empty"><b>No vendor has sent a snow report yet</b>Copy the form link above and send it to the vendor owner. Reports show up here the moment they are sent.</div>';
+  else h = '<div class="empty"><b>' + (ST.show === "check" ? "Every report has been checked" : "Nothing here") + '</b>All has the full list.</div>';
+  $("list").innerHTML = h;
+}
+function loadPics(id){
+  var r = find(id); if(!r || !r.folder || (ST.pics[id] && ST.pics[id] !== "bad")) return Promise.resolve();
+  return post({ kind:"wt_snow_photos", report:id }).then(function(x){ ST.pics[id] = x && x.ok ? x.photos : "bad"; }).catch(function(){ ST.pics[id] = "bad"; }).then(function(){ if(ST.hold !== id) render(); });
+}
+function load(){
+  if(ST.busy) return; ST.busy = true; say(ST.loaded ? "Checking for new reports..." : "");
+  post({ kind:"wt_snow_list" }).then(function(r){
+    ST.busy = false;
+    if(!r || !r.ok){ say("The reports did not load. " + ((r && r.error) || "Try Refresh."), 1); return; }
+    ST.reps = r.reports; ST.roster = r.roster || []; ST.loaded = true;
+    try{ localStorage.setItem(CACHE, JSON.stringify({ roster:ST.roster })); }catch(e){}
+    if(r.sheet_url){ $("sheetlink").href = r.sheet_url; $("sheetlink").hidden = false; }
+    fillWho(); if(!ST.hold) render();
+    say("Updated " + new Date().toLocaleTimeString([], { hour:"numeric", minute:"2-digit" }));
+    Object.keys(ST.open).forEach(function(id){ if(ST.open[id]) loadPics(id); });
+    if(ST.jump){ var el = $("r-" + ST.jump); ST.jump = ""; if(el) el.scrollIntoView(); }
+  }).catch(function(){ ST.busy = false; say("Could not reach the server. Check your connection, then Refresh.", 1); });
+}
+function needName(){ if(whoName()) return false; $("who").classList.add("need"); $("who").focus(); say("Pick your name at the top first, so the team can see who checked it.", 1); return true; }
+function set(id, status, note, btn){
+  if(needName()) return; if(btn) btn.disabled = true;
+  post({ kind:"wt_snow_set", report:id, status:status, by:whoName(), note:note || "" }).then(function(r){
+    if(!r || !r.ok){ if(btn) btn.disabled = false; say("That did not save. " + ((r && r.error) || "Try again."), 1); return; }
+    ST.reps = ST.reps.map(function(x){ return x.id === id ? r.report : x; }); ST.hold = ""; render();
+    say(r.report.property + (status === "Checked" ? " is checked." : status ? " is on hold." : " is back on the list."));
+  }).catch(function(){ if(btn) btn.disabled = false; say("Could not reach the server. Nothing was saved.", 1); });
+}
+function printCopy(id){
+  var r = find(id);
+  loadPics(id).then(function(){
+    $("proof").innerHTML = '<img class="logo" src="https://emailer.emfluence.com/clients/citywide/uploadedfiles/signature_logo.png" alt="City Wide Facility Solutions"><h1>Snow and Ice Service Report</h1><p>' + esc(r.property) + ', ' + esc(r.address) + '</p>' +
+      '<h3>Visit</h3>' + dl([["Report number", r.id], ["Date of service", r.date], ["On site", r.arrive + " to " + r.depart], ["Checked in", r.checkin], ["Checked out", r.checkout], ["Snow on arrival", r.depth], ["Reason for visit", r.reason], ["Requested by", r.asked]]) +
+      '<h3>Work</h3>' + dl([["Work performed", r.work], ["Areas", r.desc], ["Crew on site", r.crew], ["Truck hours", r.truck], ["Shovel hours", r.shovel], ["Ice melt, 50 lb. bags", r.bags]]) + '<h3>Photos</h3>' + (r.folder ? picsHtml(r, 1) : "<p>None</p>");
+    var im = [].slice.call($("proof").querySelectorAll("img"));
+    return Promise.race([Promise.all(im.map(function(i){ return i.complete ? 0 : new Promise(function(ok){ i.onload = i.onerror = ok; }); })), new Promise(function(ok){ setTimeout(ok, 8000); })]);
+  }).then(function(){ var t = document.title; document.title = r.id + " " + r.property; window.print(); document.title = t; });
+}
+$("who").addEventListener("change", function(){ try{ localStorage.setItem(WHOKEY, this.value); }catch(e){} this.classList.toggle("need", !this.value); say(""); });
+$("refresh").addEventListener("click", load);
+$("q").addEventListener("input", function(){ ST.q = this.value; render(); });
+$("tabs").addEventListener("click", function(e){ var b = e.target.closest("button"); if(!b) return; ST.show = b.getAttribute("data-show"); ST.q = $("q").value = ""; render(); });
+$("copylink").addEventListener("click", function(){
+  var b = this, t = "Copy the form link for a vendor", done = function(){ b.textContent = "Link copied"; setTimeout(function(){ b.textContent = t; }, 2500); };
+  (navigator.clipboard ? navigator.clipboard.writeText(FORM) : Promise.reject()).then(done, function(){ say("Copy this link: " + FORM); });
+});
+$("list").addEventListener("click", function(e){
+  var b = e.target.closest("button"), id; if(!b) return;
+  if((id = b.getAttribute("data-open"))){ ST.open[id] = !ST.open[id]; render(); if(ST.open[id]) loadPics(id); var n = document.querySelector('[data-open="' + CSS.escape(id) + '"]'); if(n) n.focus({ preventScroll:true }); }
+  else if((id = b.getAttribute("data-print"))) printCopy(id);
+  else if((id = b.getAttribute("data-hold"))){ if(needName()) return; ST.hold = id; render(); $("holdnote").focus(); }
+  else if(b.hasAttribute("data-nohold")){ ST.hold = ""; render(); }
+  else if(b.hasAttribute("data-set")) set(b.getAttribute("data-id"), b.getAttribute("data-set"), "", b);
+});
+$("list").addEventListener("submit", function(e){ e.preventDefault(); set(e.target.getAttribute("data-holdform"), "On hold", $("holdnote").value.trim(), e.target.querySelector("button")); });
+(function(){
+  var u = new URLSearchParams(location.search), r = u.get("r"), s = u.get("show");
+  if(/^(check|hold|done|all)$/.test(s || "")) ST.show = s;
+  if(r){ ST.show = "all"; ST.open[r] = true; ST.jump = r; }
+  try{ ST.roster = JSON.parse(localStorage.getItem(CACHE) || "{}").roster || []; }catch(e){}
+  fillWho(); render(); load();
+})();
+</script>
+</body>
+</html>
