@@ -10,6 +10,8 @@
      what they want, picks how to pay and submits it as a normal shop order.
      The list travels in the link, so there is no new sheet or script. Email goes through vm_send
      (VendorMessages.gs), which enforces the do not email list and logs every send.
+     Betco with dispenser, Betco without, then Uniforms come first (shop/betco-list.js). Betco items the
+     public shop does not list yet open only in a recommended cart.
      LIVE = false: review copy. Only test emails can go out. Set it to true once Robert approves. -->
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
@@ -55,6 +57,9 @@ textarea{min-height:76px;resize:vertical;line-height:1.5}
 .find label{margin-top:0}
 .say{font-size:13px;color:var(--grey);margin:12px 0 4px;min-height:20px}
 .it{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;border-top:1px solid var(--border);padding:12px 0}
+.grp{font-size:15px;line-height:1.35;background:var(--light);border-left:4px solid var(--red);padding:10px 12px;margin-top:16px}
+.grp small{display:block;font-weight:400;font-size:12px;color:var(--grey)}
+.grp+.it{border-top:0}
 .it img{width:64px;height:64px;object-fit:contain;background:#fff}
 .it h3{font-size:15px;line-height:1.35}
 .it p{font-size:12px;color:var(--grey)}
@@ -145,11 +150,12 @@ summary{font-size:13px;font-weight:700;cursor:pointer;min-height:44px;display:fl
 <script src="https://citywidelv.github.io/cw-vendor-hub/shop/coats.js?v=20261230"></script>
 <script src="https://citywidelv.github.io/cw-vendor-hub/shop/sale.js?v=20261230"></script>
 <script src="https://citywidelv.github.io/cw-vendor-hub/shop/img/map.js?v=20261230"></script>
+<script src="https://citywidelv.github.io/cw-vendor-hub/shop/betco-list.js?v=20261230"></script>
 <script>
 "use strict";
 var LIVE = false;
-var SHOP = "https://citywidelv.github.io/cw-vendor-hub/shop/", CFG = window.CW_CONFIG || {}, SALE = window.CW_SALE;
-var WEBHOOK = (window.CWAuth && CWAuth.WEBHOOK) || CFG.ORDERS_WEBHOOK, DRAFT = "cwRecDraft", PAGE = 25;
+var SHOP = "https://citywidelv.github.io/cw-vendor-hub/shop/", CFG = window.CW_CONFIG || {}, SALE = window.CW_SALE, REC = window.CW_REC_LISTS || {}, LISTS = REC.lists || [], UNITS = REC.units || {};
+var WEBHOOK = (window.CWAuth && CWAuth.WEBHOOK) || CFG.ORDERS_WEBHOOK, DRAFT = "cwRecDraft", PAGE = 45;
 var P = [], VEN = [], STAFF = [], L = [], picked = null, shown = PAGE, busy = false;
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
@@ -186,11 +192,11 @@ function load(){
   function get(u){ return fetch(u).then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(good); }
   return get(CFG.CATALOG_URL + "&cachebust=" + Date.now()).catch(function(){ return get(SHOP + "catalog.csv?v=" + Date.now()); }).then(function(t){
     P = csv(t).filter(function(r){ return r.active !== "0"; }).map(product).filter(function(p){ return CFG.STARTER_LIVE || p.categories.indexOf("Starter Chemical Orders") < 0; });
-    (CFG.EXTRA_PRODUCTS || []).forEach(function(x){ if(!byId(x.id)) P.push(product(x)); });
+    (CFG.EXTRA_PRODUCTS || []).concat(REC.products || []).forEach(function(x){ if(!byId(x.id)) P.push(product(x)); });
     var ex = CFG.EXTRA_CATEGORIES || {}; Object.keys(ex).forEach(function(id){ var p = byId(id); if(p) ex[id].forEach(function(c){ if(p.categories.indexOf(c) < 0) p.categories.push(c); }); });
     P.sort(function(a, b){ return a.name.localeCompare(b.name); });
     var cats = {}; P.forEach(function(p){ p.categories.forEach(function(c){ cats[c] = 1; }); });
-    $("cat").innerHTML = '<option value="">Everything</option><option value="*">In stock at City Wide</option>' + Object.keys(cats).sort().map(function(c){ return "<option>" + esc(c) + "</option>"; }).join("");
+    $("cat").innerHTML = '<option value="">Everything</option>' + LISTS.map(function(g, i){ return '<option value="#' + i + '">' + esc(g.title) + "</option>"; }).join("") + '<option value="*">In stock at City Wide</option>' + Object.keys(cats).filter(function(c){ return !LISTS.some(function(g){ return g.category === c; }); }).sort().map(function(c){ return "<option>" + esc(c) + "</option>"; }).join("");
     L = L.filter(function(l){ return byId(l.id); });
     drawItems(); drawList();
   });
@@ -199,25 +205,37 @@ function byId(id){ return P.filter(function(p){ return p.id === id; })[0]; }
 function reg(p, size){ return size && p.size_prices[size] !== undefined ? p.size_prices[size] : p.price; }
 function price(p, size){ return SALE.price(p, reg(p, size)); }
 function out(p){ return p.fulfillment === "Warehouse" && p.stock !== null && p.stock <= 0; }
-function img(p){ var m = window.CW_IMG || {}; return m[p.image] ? SHOP + "img/" + m[p.image] : p.image; }
+function img(p){ var m = window.CW_IMG || {}; return m[p.image] ? SHOP + "img/" + m[p.image] : /^img\//.test(p.image) ? SHOP + p.image : p.image; }
 
 /* ---- items ---- */
 function qtyBox(attr, v, name){ return '<span class="qty"><button type="button" data-step="-1" aria-label="One less">&minus;</button><input type="number" inputmode="numeric" min="1" max="999" value="' + v + '" ' + attr + ' aria-label="Quantity, ' + esc(name) + '"><button type="button" data-step="1" aria-label="One more">+</button></span>'; }
-function match(){
-  var words = val("q").toLowerCase().split(/\s+/).filter(Boolean), c = $("cat").value;
-  return P.filter(function(p){
-    if(c === "*" ? p.fulfillment !== "Warehouse" : c && p.categories.indexOf(c) < 0) return false;
-    var tok = (p.name + " " + p.sku + " " + p.description + " " + p.categories.join(" ")).toLowerCase(), t2 = tok.split(/[^a-z0-9]+/);
-    return words.every(function(w){ return t2.some(function(t){ return t.indexOf(w) === 0; }) || p.sku.toLowerCase().indexOf(w) === 0; });
-  });
+// Rows to show, in order: Robert's lists first (an item can be on two of them), then the rest by name.
+function inList(g){ if(!g.category) return g.ids.map(byId).filter(Boolean);
+  function coat(p){ return p.categories.indexOf("Coats & Jackets") >= 0 ? 1 : 0; }
+  return P.filter(function(p){ return p.categories.indexOf(g.category) >= 0; }).sort(function(a, b){ return coat(a) - coat(b) || a.name.localeCompare(b.name); }); }
+function hit(p){
+  var tok = (p.name + " " + p.sku + " " + p.description + " " + p.categories.join(" ")).toLowerCase().split(/[^a-z0-9]+/);
+  return val("q").toLowerCase().split(/\s+/).filter(Boolean).every(function(w){ return tok.some(function(t){ return t.indexOf(w) === 0; }) || p.sku.toLowerCase().indexOf(w) === 0; });
+}
+function match(c){
+  var rows = [], seen = {};
+  function put(list, title){ list.filter(hit).forEach(function(p){ seen[p.id] = 1; rows.push({ p:p, g:title }); }); }
+  if(c.charAt(0) === "#"){ var g = LISTS[c.slice(1)]; put(inList(g), g.title); return rows; }
+  if(c){ put(P.filter(function(p){ return c === "*" ? p.fulfillment === "Warehouse" : p.categories.indexOf(c) >= 0; }), ""); return rows; }
+  LISTS.forEach(function(g){ put(inList(g), g.title); });
+  put(P.filter(function(p){ return !seen[p.id]; }), LISTS.length ? "Everything else in the shop" : "");
+  return rows;
 }
 function drawItems(){
-  var m = match();
-  $("say").textContent = m.length ? m.length + (m.length === 1 ? " item" : " items") : "Nothing in the shop matches that. Try fewer words.";
-  $("items").innerHTML = m.slice(0, shown).map(function(p){
+  var c = $("cat").value, m = match(c), wide = c && !m.length && val("q");
+  if(wide) m = match("");
+  var ids = {}; m.forEach(function(x){ ids[x.p.id] = 1; }); var n = Object.keys(ids).length;
+  $("say").textContent = m.length ? (wide ? "Nothing in that category, so this is the whole shop. " : "") + n + (n === 1 ? " item" : " items") : "Nothing in the shop matches that. Try fewer words.";
+  $("items").innerHTML = m.slice(0, shown).map(function(x, i){
+    var p = x.p, head = x.g && (!i || m[i-1].g !== x.g) ? '<h3 class="grp">' + esc(x.g) + (/^Betco/.test(x.g) ? "<small>Special order from Brady. Not kept at the City Wide office.</small>" : "") + "</h3>" : "";
     var s0 = p.sizes[0] || "", now = price(p, s0), r = reg(p, s0);
-    return '<div class="it" data-id="' + esc(p.id) + '"><img loading="lazy" src="' + esc(img(p)) + '" alt=""><div><h3>' + esc(p.name) + '</h3><p>SKU ' + esc(p.sku) + '. ' + (out(p) ? "Out of stock" : p.fulfillment === "Warehouse" ? "In stock at City Wide" + (p.stock !== null ? ", " + p.stock + " on hand" : "") : "Special order") + '</p>' +
-      '<p class="pr">' + priceHtml(r, now) + '</p>' +
+    return head + '<div class="it" data-id="' + esc(p.id) + '"><img loading="lazy" src="' + esc(img(p)) + '" alt=""><div><h3>' + esc(p.name) + '</h3><p>SKU ' + esc(p.sku) + '. ' + (out(p) ? "Out of stock" : p.fulfillment === "Warehouse" ? "In stock at City Wide" + (p.stock !== null ? ", " + p.stock + " on hand" : "") : "Special order") + '</p>' +
+      '<p><span class="pr">' + priceHtml(r, now) + "</span>" + (UNITS[p.id] ? " " + UNITS[p.id] : "") + '</p>' +
       (p.sizes.length || p.colors.length > 1 ? '<div class="opts">' + (p.sizes.length ? '<select data-size aria-label="Size, ' + esc(p.name) + '">' + p.sizes.map(function(s){ return "<option>" + esc(s) + "</option>"; }).join("") + "</select>" : "") +
         (p.colors.length > 1 ? '<select data-color aria-label="Color, ' + esc(p.name) + '">' + p.colors.map(function(s){ return "<option>" + esc(s) + "</option>"; }).join("") + "</select>" : "") + "</div>" : "") +
       '</div><div class="add"><button class="btn" type="button" data-add' + (out(p) ? " disabled" : "") + ' aria-label="Add ' + esc(p.name) + '">Add</button></div></div>';
@@ -245,7 +263,7 @@ function spec(l){ return [l.size && "Size " + l.size, l.color].filter(Boolean).j
 function total(){ return L.reduce(function(s, l){ return s + price(byId(l.id), l.size) * l.qty; }, 0); }
 function drawList(){
   $("list").innerHTML = L.length ? L.map(function(l, i){ var p = byId(l.id), u = price(p, l.size);
-    return '<div class="ln" data-i="' + i + '"><div class="t"><span>' + esc(p.name) + '</span><span data-line>' + money(u * l.qty) + '</span></div><div class="m">' + (spec(l) ? esc(spec(l)) + ". " : "") + money(u) + ' each</div><div class="b">' + qtyBox("data-q", l.qty, p.name) + '<button class="lk" type="button" data-rm aria-label="Remove ' + esc(p.name) + '">Remove</button></div></div>'; }).join("") +
+    return '<div class="ln" data-i="' + i + '"><div class="t"><span>' + esc(p.name) + '</span><span data-line>' + money(u * l.qty) + '</span></div><div class="m">' + (spec(l) ? esc(spec(l)) + ". " : "") + money(u) + " " + (UNITS[p.id] || "each") + '</div><div class="b">' + qtyBox("data-q", l.qty, p.name) + '<button class="lk" type="button" data-rm aria-label="Remove ' + esc(p.name) + '">Remove</button></div></div>'; }).join("") +
     '<div class="tot"><span>Total today</span><span id="tot">' + money(total()) + '</span></div><p class="fine">The vendor sees the shop price on the day they open it.' + (SALE.on() ? " The sale ends " + esc(SALE.cfg.end_label) + "." : "") + '</p>'
     : '<p class="none">Nothing yet. Add items from the shop.</p>';
   sync();
