@@ -232,7 +232,7 @@ function drawItems(){
   var ids = {}; m.forEach(function(x){ ids[x.p.id] = 1; }); var n = Object.keys(ids).length;
   $("say").textContent = m.length ? (wide ? "Nothing in that category, so this is the whole shop. " : "") + n + (n === 1 ? " item" : " items") : "Nothing in the shop matches that. Try fewer words.";
   $("items").innerHTML = m.slice(0, shown).map(function(x, i){
-    var p = x.p, head = x.g && (!i || m[i-1].g !== x.g) ? '<h3 class="grp">' + esc(x.g) + (/^Betco/.test(x.g) ? "<small>Special order from Brady. Not kept at the City Wide office.</small>" : "") + "</h3>" : "";
+    var p = x.p, head = x.g && (!i || m[i-1].g !== x.g) ? '<h3 class="grp">' + esc(x.g) + (/^Betco/.test(x.g) ? "<small>Special order from Brady. Not kept at the City Wide office." + (/FastDraw/.test(x.g) && !byId("P182") ? " City Wide supplies and mounts the wall dispenser at no charge, so it is not on the list." : "") + "</small>" : "") + "</h3>" : "";
     var s0 = p.sizes[0] || "", now = price(p, s0), r = reg(p, s0);
     return head + '<div class="it" data-id="' + esc(p.id) + '"><img loading="lazy" src="' + esc(img(p)) + '" alt=""><div><h3>' + esc(p.name) + '</h3><p>SKU ' + esc(p.sku) + '. ' + (out(p) ? "Out of stock" : p.fulfillment === "Warehouse" ? "In stock at City Wide" + (p.stock !== null ? ", " + p.stock + " on hand" : "") : "Special order") + '</p>' +
       '<p><span class="pr">' + priceHtml(r, now) + "</span>" + (UNITS[p.id] ? " " + UNITS[p.id] : "") + '</p>' +
