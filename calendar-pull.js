@@ -57,17 +57,18 @@ Q.forEach(q => {
   else if (hasPd) { k = 'P'; why = 'PandaDoc'; }
   else if (amt <= 5) { k = 'N'; why = '$0 to $5'; }
   else if (q.cwm_quotetype !== 2) { k = 'N'; why = 'recurring contract'; }
-  else if (po && (q.cwm_nbdquote || hits(C.natl, acct))) { k = 'N'; why = 'national account with a PO'; }
   else if (paid.length && paid.every(supply)) { k = 'N'; why = 'supply order'; }
-  else if (paid.length && paid.every(l => inh(l) || supply(l))) { k = 'N'; why = 'in house'; }
   else if (RECUR.test(text)) { k = 'N'; why = 'recurring'; }
+  // Robert Krause, Dec 31 2026: jobs that fall in our lap count as service calls, in house handyman included
+  else if (po && (q.cwm_nbdquote || hits(C.natl, acct))) { k = 'S'; why = 'national account with a PO'; }
+  else if (paid.length && paid.every(l => inh(l) || supply(l))) { k = 'S'; why = 'in house'; }
   else if (PROBLEM.test(text)) { k = 'S'; why = 'problem or request'; }
   else if (PITCH.test(text)) { k = 'P'; why = 'optional work, no PandaDoc'; review.push([no, fsm, acct, cl(nm, 80), amt, k, why]); }
   else { k = 'S'; why = 'best guess'; review.push([no, fsm, acct, cl(nm, 80), amt, k, why]); }
   if (!dup) seen.push({ no, acct, amt, pd: hasPd, lost: q['statecode' + FV] === 'Closed' });
   if (k === 'N') { skipped[why.replace(/ of \d+/, '')] = (skipped[why.replace(/ of \d+/, '')] || 0) + 1; return; }
   const made = laDay(q.createdon);
-  items.push([shift(made), k, fsm, cl(acct, 60), cl(nm, 90), amt, no, made]);
+  items.push([shift(made), k, fsm, cl(acct, 60), cl(nm, 90), amt, no, made, why]);
 });
 const out = { mStart: C.mStart, asOf: C.asOf, pulled: new Date().toISOString(), crmUser, fsms: C.fsms, lead: C.lead, holidays: (C.holidays || []).filter(h => h.slice(0, 7) === C.mStart.slice(0, 7)), off: C.off || {}, items, review, skipped, pd: C.pd || [], docs: C.docs || [], ov: C.ov || {} };
 window.name = JSON.stringify(out);
