@@ -243,6 +243,24 @@ details.card summary .when{font-weight:400;color:var(--grey);margin-left:auto}
 .sbar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--black);display:block}
 .sbar i.bad{background:var(--red)}
 .sbar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--black);display:block}
+.sccal{display:flex;gap:16px 44px;margin-top:10px}
+.sccal h3{font-size:var(--fs-caption);line-height:18px;font-weight:700;white-space:nowrap}
+.sccal .g{display:grid;grid-template-columns:repeat(5,22px);gap:3px 8px;justify-content:start;text-align:center}
+.sccal .g i{font-style:normal;font-size:var(--fs-caption);line-height:14px;color:var(--grey)}
+.sccal .g button{width:22px;height:22px;padding:0;border:1px solid var(--black);border-radius:50%;background:#fff;color:var(--black);font-family:inherit;font-weight:700;font-size:12px;line-height:20px;text-align:center;cursor:pointer;font-variant-numeric:tabular-nums}
+.sccal .g .r{background:var(--red);border-color:var(--red);color:#fff}
+.sccal .g .y{background:var(--gold);border-color:var(--gold)}
+.sccal .g .gr{background:#2E7D32;border-color:#2E7D32;color:#fff}
+.sccal .g button:focus-visible{outline:2px solid var(--black);outline-offset:2px}
+.sctip{position:fixed;z-index:400;width:min(320px,calc(100vw - 16px));max-height:min(600px,80vh);overflow:auto;background:#fff;color:var(--black);border:1px solid var(--line);border-radius:var(--r-ctl);box-shadow:var(--shadow-lift);padding:10px 12px;font-size:var(--fs-ui);line-height:1.35}
+.sctip[hidden]{display:none}
+.sctip .j{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--border)}
+.sctip .j:first-of-type{margin-top:6px}
+.sctip .j span{min-width:0;overflow-wrap:anywhere}
+.sctip .j b,.sctip .j em{display:block;font-style:normal}
+.sctip .j em{font-size:var(--fs-caption);color:var(--grey)}
+.sctip .j strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.sctip p{margin-top:4px}
 .sctable{margin-top:12px;border-top:1px solid var(--border);overflow-x:auto}
 .sctable table{border-collapse:collapse;width:100%;font-size:var(--fs-ui);min-width:720px}
 .sctable th,.sctable td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--border);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -269,6 +287,9 @@ details.card summary .when{font-weight:400;color:var(--grey);margin-left:auto}
 .sc{padding:12px}
 .scgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
 .scm .v{font-size:var(--fs-lead)}
+.sccal{gap:10px;justify-content:space-between;max-width:340px}
+.sccal .g{grid-template-columns:repeat(5,24px);gap:4px}
+.sccal .g button{width:24px;height:24px;line-height:22px}
 .scx th,.scx td{padding:8px}
 .scx .cc{display:none}
 .scx td.n .tg{display:block;margin:2px 0 0 auto;width:max-content}
@@ -2440,7 +2461,7 @@ p.insPct = (!p.noInsp && f.insDue) ? Math.round(f.insCred / f.insDue * 100) : nu
 p.supPct = (p.sup != null && f.route) ? p.sup / f.route * 100 : null;
 });
 people.sort(function(x, y){ return x.order - y.order; });
-return { people:people, supAsOf: supUsed ? sup.asOf : "" };
+return { people:people, supAsOf: supUsed ? sup.asOf : "", cal: (data && data.cal_lv && data.cal_lv.data) || null };
 }
 function scMe(){
 if(!SCD) return null;
@@ -2460,8 +2481,61 @@ var mg = o.kind === "nobill" ? '<span class="tg bad" style="margin-left:0">Not b
 return '<tr class="' + (o.low ? 'low' : '') + '"><td><b>' + esc(o.acct) + '</b><span class="d">' + esc(o.svc) + ' · ' + scDay(o.d) + ' · ' + (/^in house$/i.test(o.ic) ? "In house" : esc(o.ic)) + '</span></td><td class="n">' + scMoney(o.amt) + '</td><td class="n cc">' + (o.kind === "assumed" ? '<span class="d">none entered</span>' : scMoney(o.cost)) + '</td><td class="n">' + mg + '</td></tr>';
 }).join("");
 }
+/* Proposed Work and Service Calls calendars (Robert Krause, Dec 31 2026). Section cal_lv, posted each morning
+from calendar-pull.js. Las Vegas only: an FSM sees their own days, the lead sees all three combined.
+Proposed: red none, yellow some, green on target. Service calls: green when there were any. No gray fill:
+a holiday, a day off or a day with no data stays an empty outline and the hover box says why. */
+var SC_CAL = { solo:{ ok:2, goal:40 }, lead:{ ok:6, goal:120 } };
+function scToday(){ return new Date().toLocaleDateString("en-CA", { timeZone:"America/Los_Angeles" }); }
+function scCalFor(p){ var c = SCD && SCD.cal; if(!c || !p || !c.items) return null; var lead = p.name === c.lead; return lead || c.fsms.indexOf(p.name) >= 0 ? { c:c, lead:lead, who:lead ? c.fsms : [p.name], r:lead ? SC_CAL.lead : SC_CAL.solo } : null; }
+function scCalDay(v, kind, k){
+var c = v.c, jobs = k > c.asOf ? [] : c.items.filter(function(i){ return i[0] === k && i[1] === kind && v.who.indexOf(i[2]) >= 0; }), why = "", today = scToday();
+if(!jobs.length){
+if((c.holidays || []).indexOf(k) >= 0) why = "Holiday.";
+else if(v.who.every(function(n){ return ((c.off || {})[n] || []).indexOf(k) >= 0; })) why = "Day off.";
+else if(k > c.asOf) why = k > today ? "Not here yet." : k === today ? "Today fills in tomorrow morning." : "No data yet.";
+}
+var cls = kind === "S" ? (jobs.length ? "gr" : "") : why ? "" : !jobs.length ? "r" : jobs.length >= v.r.ok ? "gr" : "y";
+return { jobs:jobs, why:why, cls:cls };
+}
+function scCal(p){
+var v = scCalFor(p); if(!v) return "";
+var c = v.c, m = c.mStart.slice(0, 7), last = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(), pre = m === String(p.mStart || "").slice(0, 7) ? "" : SC_MONTHS[+m.slice(5) - 1] + " ";
+return '<div class="sccal">' + ["P", "S"].map(function(kind){
+var n = 0, g = "MTWTF".split("").map(function(x){ return '<i aria-hidden="true">' + x + '</i>'; }).join("");
+for(var d = 1, first = true; d <= last; d++){
+var k = m + "-" + String(d).padStart(2, "0"), w = new Date(k + "T12:00:00").getDay(); if(w === 0 || w === 6) continue;
+var x = scCalDay(v, kind, k); n += x.jobs.length;
+g += '<button type="button" class="' + x.cls + '" data-cal="' + kind + k + '"' + (first ? ' style="grid-column:' + w + '"' : '') + ' aria-label="' + scDay(k) + ', ' + (x.why || (x.jobs.length || "none")) + '">' + d + '</button>'; first = false;
+}
+return '<div><h3>' + pre + (kind === "P" ? 'Proposed Work ' + n + ' of ' + v.r.goal : 'Service Calls ' + n) + '</h3><div class="g">' + g + '</div></div>';
+}).join("") + '</div>';
+}
+var scTipEl = null, scTipT = 0;
+function scTipHide(){ clearTimeout(scTipT); if(scTipEl) scTipEl.hidden = true; }
+function scTipShow(b){
+var v = scCalFor(scMe()); if(!v) return;
+clearTimeout(scTipT);
+var kind = b.getAttribute("data-cal").charAt(0), k = b.getAttribute("data-cal").slice(1), x = scCalDay(v, kind, k), sum = 0, t = scToday();
+var h = '<b>' + new Date(k + "T12:00:00").toLocaleDateString("en-US", { weekday:"short", month:"short", day:"numeric" }) + (kind === "P" ? ", Proposed Work" : ", Service Calls") + '</b>';
+x.jobs.forEach(function(i){ sum += i[5]; var f = SCD.people.filter(function(q){ return q.name === i[2]; })[0];
+h += '<div class="j"><span><b>' + esc(i[3]) + '</b>' + esc(i[4]) + (v.lead ? '<em>' + esc(f ? f.label : i[2]) + '</em>' : '') + '</span><strong>' + scMoney(i[5]) + '</strong></div>'; });
+h += x.jobs.length ? '<div class="j"><span><b>Day total</b></span><strong>' + scMoney(sum) + '</strong></div>' : '<p>' + (x.why || (kind === "P" ? "Nothing proposed." : "No service calls.")) + '</p>';
+if(t.slice(0, 7) > v.c.mStart.slice(0, 7) && +t.slice(8) <= 5) h += '<p>' + new Date(t + "T12:00:00").toLocaleDateString("en-US", { month:"long" }) + ' starts showing on the 6th.</p>';
+if(!scTipEl){
+scTipEl = document.createElement("div"); scTipEl.className = "sctip"; scTipEl.setAttribute("role", "status"); document.body.appendChild(scTipEl);
+scTipEl.addEventListener("mouseenter", function(){ clearTimeout(scTipT); });
+scTipEl.addEventListener("mouseleave", scTipHide);
+}
+scTipEl.innerHTML = h; scTipEl.hidden = false; scTipEl.scrollTop = 0;
+/* beside the calendars when there is room, so it never covers the next day; otherwise by the bubble */
+var side = b.closest(".sccal").lastElementChild.getBoundingClientRect(), r = b.getBoundingClientRect(), w = scTipEl.offsetWidth, ht = scTipEl.offsetHeight, below = r.bottom + 6 + ht <= window.innerHeight - 8;
+scTipEl.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+if(side.right + 20 + w <= window.innerWidth - 8){ scTipEl.style.left = side.right + 20 + "px"; scTipEl.style.top = Math.max(8, Math.min(side.top, window.innerHeight - 8 - ht)) + "px"; return; }
+scTipEl.style.top = Math.max(8, below ? r.bottom + 6 : r.top - 6 - ht >= 8 ? r.top - 6 - ht : window.innerHeight - 8 - ht) + "px";
+}
 function scRender(){
-var card = document.getElementById("sccard");
+var card = document.getElementById("sccard"); scTipHide();
 if(!SCD || !SCD.people.length){ card.hidden = true; return; }
 card.hidden = false;
 var p = scMe(), any = SCD.people[0], h = "";
@@ -2477,7 +2551,7 @@ h += '<div class="scm"><div class="l">OS and supplies sold</div>' + (p.osPct == 
 h += '<div class="scm"><div class="l">Your margin on extra charges so far</div>' + (p.m == null ? '<div class="v">No lines yet</div><div class="s">No completed work orders this month.</div>' : '<div class="v">' + p.m + '%</div>' + scBar(p.m, SC_FLOOR, p.m < SC_FLOOR, 70) + '<div class="s">' + scMoney(p.gp) + ' gross profit on ' + p.n + ' lines. ' + p.low + ' under ' + SC_FLOOR + '%.</div><button class="btn text" type="button" id="sclines" aria-expanded="' + scLines + '">' + (scLines ? 'Hide my extra charges' : 'See my extra charges') + '</button>') + '</div>';
 h += '<div class="scm"><div class="l">Inspections this month</div>' + (p.insPct == null ? '<div class="v">Not tracked</div><div class="s">No inspection goal for this role.</div>' : '<div class="v">' + p.insPct + '%' + scTag(p.insPct < p.insPace, 'Ahead of pace', 'Behind pace') + '</div>' + scBar(p.insPct, p.insPace, p.insPct < p.insPace) + '<div class="s">' + Math.round(f.insCred) + ' of ' + Math.round(f.insDue) + ' due. Pace today is ' + p.insPace + '%.</div>') + '</div>';
 h += '<div class="scm"><div class="l">Supplies vs route</div>' + (p.supPct == null ? (p.supWait ? '<div class="v">Not in yet</div><div class="s">Supplies for this month post on Friday.</div>' : '<div class="v">Not tracked</div><div class="s">No supply figure for this role yet.</div>') : '<div class="v">' + p.supPct.toFixed(1) + '%' + scTag(p.supPct < SC_SUP_TARGET, 'At target', 'Under ' + SC_SUP_TARGET + '%') + '</div>' + scBar(p.supPct, SC_SUP_TARGET, p.supPct < SC_SUP_TARGET, 12) + '<div class="s">Target is ' + SC_SUP_TARGET + '% of route. Supplies update Fridays.</div>') + '</div>';
-h += '</div>';
+h += '</div>' + scCal(p);
 if(scLines && p.n){
 var nlow = p.lines.filter(function(o){ return o.low; }).length;
 h += '<div class="scx"><div class="tools"><h3>' + esc(p.label.split(" ")[0]) + "'s extra charges this month</h3>" +
@@ -2503,7 +2577,16 @@ if(r && r.ok && r.data){ try{ localStorage.setItem(SC_CACHE, JSON.stringify(r.da
 }).catch(function(){});
 document.getElementById("alwho").addEventListener("change", function(){ scLines = false; scRender(); });
 var card = document.getElementById("sccard");
+var calB = function(e){ return e.target.closest && e.target.closest("[data-cal]"); };
+card.addEventListener("mouseover", function(e){ var b = calB(e); if(b) scTipShow(b); });
+card.addEventListener("mouseout", function(e){ if(calB(e)){ clearTimeout(scTipT); scTipT = setTimeout(scTipHide, 150); } });
+card.addEventListener("focusin", function(e){ var b = calB(e); if(b) scTipShow(b); });
+card.addEventListener("focusout", function(e){ if(calB(e)) scTipHide(); });
+document.addEventListener("click", function(e){ if(!calB(e) && !e.target.closest(".sctip")) scTipHide(); });
+document.addEventListener("keydown", function(e){ if(e.key === "Escape") scTipHide(); });
+window.addEventListener("scroll", function(e){ if(e.target !== scTipEl) scTipHide(); }, true);
 card.addEventListener("click", function(e){
+var cb = calB(e); if(cb){ scTipShow(cb); return; }
 if(e.target.closest("#scteam")){ scTeam = !scTeam; scRender(); var b = document.getElementById("scteam"); if(b) b.focus(); return; }
 if(e.target.closest("#sclines")){ scLines = !scLines; scRender(); var s = document.getElementById("sclines"); if(s) s.focus(); return; }
 var f = e.target.closest("[data-scf]"); if(f){ scFilter = f.getAttribute("data-scf"); scRender(); var n = card.querySelector('[data-scf="' + scFilter + '"]'); if(n) n.focus(); }

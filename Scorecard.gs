@@ -8,7 +8,7 @@ var SC_EDITOR = 'tjroberts@gocitywide.com';
 // Sales Hub sections (Nov 28 2026): sales_cfg (goals and people), sales_lv and sales_nnv (the morning CRM pull,
 // cw-ops-desk/sales-pull.js), sales_mkt (marketing numbers from the Friday weekly report run). sc_get {sections:[...]}
 // returns only the sections named. A plain sc_get leaves the sales_ sections out, so the Ops Hub download stays the size it was.
-var SC_SECTIONS = { lv: 1, nnv: 1, supplies: 1, platinum: 1, sales_cfg: 1, sales_lv: 1, sales_nnv: 1, sales_mkt: 1 };
+var SC_SECTIONS = { lv: 1, nnv: 1, supplies: 1, platinum: 1, sales_cfg: 1, sales_lv: 1, sales_nnv: 1, sales_mkt: 1, cal_lv: 1 };
 var SC_CACHE_KEY = 'sc_json_v1';
 var SC_MAX_BYTES = 400000;
 
@@ -94,7 +94,7 @@ function scGet_(d) {
 
 function scPut_(d) {
   var section = String(d.section || '');
-  if (!SC_SECTIONS[section]) return { ok: false, error: 'Unknown section ' + section + '. Use lv, nnv, supplies, platinum, sales_cfg, sales_lv, sales_nnv or sales_mkt.' };
+  if (!SC_SECTIONS[section]) return { ok: false, error: 'Unknown section ' + section + '. Use lv, nnv, supplies, platinum, sales_cfg, sales_lv, sales_nnv, sales_mkt or cal_lv.' };
   if (!d.data || typeof d.data !== 'object') return { ok: false, error: 'Nothing to save.' };
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
