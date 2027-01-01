@@ -1,0 +1,29 @@
+/* One switch for every City Wide page. Put data-glass on the group that holds the buttons and load cw-glass.js.
+   data-glass="glass"  clear glass, only on a colored band or photo (.cwg-band or the page's own dark header)
+   data-glass="solid"  the same pill and motion on white, where glass has nothing to show through */
+.cwg-band{position:relative;isolation:isolate;border-radius:14px;padding:14px 20px;color:#fff;
+  background:radial-gradient(60% 190% at 6% 110%,#D22730 0,rgba(210,39,48,0) 62%),radial-gradient(50% 200% at 58% -30%,#8C8D8F 0,rgba(140,141,143,0) 70%),linear-gradient(100deg,#4A4541,#2D2A26)}
+:is([data-glass],#_){position:relative;display:inline-flex;flex-wrap:nowrap;gap:0;width:auto;max-width:100%;border:0;border-radius:999px;padding:5px;overflow:visible;isolation:isolate}
+:is([data-glass=glass],#_){background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(7px) saturate(1.7);backdrop-filter:blur(7px) saturate(1.7);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -1px 2px rgba(255,255,255,.45),inset 0 0 14px rgba(255,255,255,.28),0 6px 18px rgba(20,18,16,.24)}
+:is([data-glass=glass].lens,#_){-webkit-backdrop-filter:var(--lens) blur(2.5px) saturate(1.7);backdrop-filter:var(--lens) blur(2.5px) saturate(1.7)}
+:is([data-glass=solid],#_){background:#E9E8E6;box-shadow:inset 0 1px 2px rgba(45,42,38,.16)}
+:is([data-glass],#_)::before{content:"";position:absolute;z-index:-1;left:0;top:0;width:var(--w,0);height:var(--h,0);transform:translate(var(--x,0),var(--y,0));border-radius:999px;
+  background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(255,255,255,.84));box-shadow:0 2px 8px rgba(20,18,16,.26),inset 0 1px 0 #fff}
+:is([data-glass=solid],#_)::before{background:#fff;box-shadow:0 1px 5px rgba(20,18,16,.24)}
+:is([data-glass].rdy,#_)::before{transition:transform 460ms cubic-bezier(.16,1,.3,1),width 460ms cubic-bezier(.16,1,.3,1)}
+:is([data-glass],#_)>:is(button,#_){display:inline-flex;align-items:center;justify-content:center;flex:0 1 auto;min-width:0;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:none;color:#2D2A26;box-shadow:none;
+  font:700 14px/1.25 Verdana,'Liberation Sans','DejaVu Sans',Geneva,Tahoma,sans-serif;text-align:center;white-space:nowrap;cursor:pointer}
+:is([data-glass],#_)>:is(button,#_):focus-visible{outline:3px solid #2D2A26;outline-offset:-4px}
+:is([data-glass],#_)>:is(button,#_):active{transform:none}
+@media(hover:hover){:is([data-glass=solid],#_)>:is(button,#_):hover{background:rgba(45,42,38,.05)}:is([data-glass=glass],#_)>:is(button,#_):hover{background:rgba(255,255,255,.3)}}
+@media(max-width:640px){
+.cwg-band{padding:12px}
+:is([data-glass],#_){display:flex;width:100%}
+:is([data-glass],#_)>:is(button,#_){flex:1 1 auto;padding:4px 8px;font-size:13px;white-space:normal}
+/* four or more choices: two to a row, so nothing is cut off */
+:is([data-glass].many,#_){display:grid;grid-template-columns:1fr 1fr;border-radius:28px}
+:is([data-glass].many.odd,#_)>:is(button,#_):last-child{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){:is([data-glass].rdy,#_)::before{transition:none}}
+@media(prefers-reduced-transparency:reduce){:is([data-glass=glass],#_){background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}}

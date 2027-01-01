@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>President's Club | City Wide Nevada</title>
+<link rel="icon" href="favicon.ico">
+<!-- Every word about goals, places and rules comes from club_get (Club.gs) after the team passcode. This repo is public: keep it that way. -->
+<style>
+:root{--sea:#0A6B7A;--deep:#07404A;--shallow:#DDF0F0;--sand:#FEF7E4;--gold:#F0B92E;--red:#D22730;--ink:#23302F;--soft:#4B5F60}
+*{box-sizing:border-box;margin:0;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px;scrollbar-color:var(--sea) var(--sand)}
+body{font:16px/1.6 Verdana,'Liberation Sans','DejaVu Sans',Geneva,Tahoma,sans-serif;color:var(--ink);background:var(--sand);overflow-x:clip;accent-color:var(--sea);caret-color:var(--red)}
+::selection{background:var(--gold);color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
+.in{max-width:1180px;margin:0 auto;padding:0 24px}
+h1,h2,h3{line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:clamp(1.7rem,3.6vw,2.5rem)}
+p{text-wrap:pretty;max-width:68ch}
+a{color:inherit;text-underline-offset:4px;text-decoration-thickness:2px}
+.top{display:flex;align-items:center;gap:16px;justify-content:space-between;padding-top:18px;padding-bottom:10px;font-size:14px}
+.top img{width:210px;height:auto;display:block}
+.top a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.hero{background:linear-gradient(rgba(254,247,228,0) 120px,var(--sand) 330px),url(club/sand.jpg) 100% 0/auto 332px no-repeat var(--sand);padding-bottom:44px}
+.hero .say{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 40px;align-items:end;padding:26px 0 26px}
+h1{font-size:clamp(2.35rem,6.4vw,4.9rem);max-width:13ch}
+.hero .lead{font-size:clamp(1.05rem,1.8vw,1.3rem);margin-top:16px;max-width:40ch}
+.left{text-align:right;font-size:15px;line-height:1.45;padding-bottom:4px}
+.left b{display:block;font-size:clamp(2rem,4vw,3rem);line-height:1.05;letter-spacing:-.03em;color:var(--sea);font-variant-numeric:tabular-nums}
+/* the three places: one row of doors, the chosen one opens */
+.doors{display:flex;gap:12px;height:clamp(300px,44vw,500px)}
+.doors button{position:relative;flex:1 1 0;border:0;padding:0;border-radius:22px;overflow:hidden;cursor:pointer;background:var(--deep);color:#fff;text-align:left;font:inherit;transition:flex-grow 700ms cubic-bezier(.16,1,.3,1)}
+.doors button[aria-selected=true]{flex-grow:4.6;cursor:default}
+.doors img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 900ms cubic-bezier(.16,1,.3,1)}
+.doors button:not([aria-selected=true]):hover img{transform:scale(1.05)}
+.doors span{position:absolute;left:0;right:0;bottom:0;padding:60px 20px 18px;font-weight:700;font-size:clamp(1rem,1.7vw,1.35rem);line-height:1.2;background:linear-gradient(to top,rgba(4,38,45,.86),rgba(4,38,45,0))}
+.doors button:focus-visible{outline-offset:-6px;outline-color:#fff}
+.place{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px 56px;padding-top:30px}
+.place .why{font-size:1.1rem;margin-top:14px}
+.seat li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px}
+li svg{margin-top:3px;color:var(--sea)}
+.facts{align-self:start;border-top:2px solid var(--ink)}
+.facts div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:13px 0;border-bottom:1px solid #D9CFB4}
+.facts dt{color:var(--soft)}.facts dd{margin:0;font-weight:700}
+/* seats */
+.win{background:var(--deep);color:#fff;padding:64px 0 72px}
+.seats{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px 64px;margin-top:32px}
+.pick{display:grid;gap:4px;align-content:start}
+.pick button{font-family:inherit;font-weight:700;font-size:1rem;line-height:1.25;text-align:left;min-height:52px;padding:0 18px;border:0;border-radius:12px;background:none;color:#CFE9EA;cursor:pointer;transition:background-color 160ms ease-out}
+.pick button:hover{background:rgba(255,255,255,.1)}
+.pick button[aria-selected=true]{background:var(--gold);color:var(--ink)}
+.win :focus-visible{outline-color:#fff}
+.seat h3{font-size:clamp(1.6rem,3.5vw,2.7rem);max-width:18ch}
+.seat ul{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:14px;font-size:1.08rem;max-width:62ch}
+.seat li svg{color:var(--gold)}
+.seat .to{display:inline-flex;align-items:center;min-height:52px;margin-top:28px;padding:0 24px;border-radius:12px;background:#fff;color:var(--ink);font-weight:700;text-decoration:none}
+.seat .to:hover{background:var(--gold)}
+/* ticket */
+.cover{background:var(--shallow);padding:64px 0}
+.ticket{display:grid;grid-template-columns:minmax(0,1fr) 300px;margin-top:28px;background:#fff;border-radius:20px;box-shadow:0 18px 44px rgba(7,64,74,.16);-webkit-mask:radial-gradient(circle 13px at calc(100% - 300px) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 13px at calc(100% - 300px) 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 13px at calc(100% - 300px) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 13px at calc(100% - 300px) 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.ticket>div{padding:34px 38px;align-self:center}
+.ticket .stub{align-self:stretch;border-left:2px dashed #9CC3C7;display:flex;flex-direction:column;justify-content:center}
+.trip{display:flex;align-items:center;gap:18px;font-size:clamp(1.2rem,3.4vw,2.5rem);font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.trip svg{flex:1 1 60px;max-width:280px;height:38px;color:var(--red)}
+.ticket dl{display:flex;flex-wrap:wrap;gap:14px 36px;margin-top:22px}
+.ticket dt{font-size:14px;color:var(--soft)}.ticket dd{margin:0;font-weight:700}
+.stub ul{list-style:none;padding:0;margin-top:8px;display:grid;gap:4px}
+.stub li{display:grid;grid-template-columns:22px 1fr;gap:8px}
+/* second trip + dates + rules */
+.more{padding:64px 0 72px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 64px}
+.two h2{font-size:clamp(1.45rem,2.6vw,1.95rem);margin-bottom:16px}
+.two p+p{margin-top:12px}
+.dates{list-style:none;padding:0;position:relative}
+.dates li{position:relative;padding:0 0 22px 34px}
+.dates li::before{content:"";position:absolute;left:6px;top:8px;bottom:-8px;width:2px;background:#9CC3C7}
+.dates li:last-child::before{display:none}
+.dates li::after{content:"";position:absolute;left:0;top:7px;width:14px;height:14px;border-radius:50%;background:var(--sand);border:3px solid var(--sea)}
+.dates li.done::after{background:var(--sea)}
+.dates b{display:block}
+.rules{border-top:2px solid var(--ink)}
+.rules details{border-bottom:1px solid #D9CFB4}
+.rules summary{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;font-weight:700;font-size:1.1rem;cursor:pointer;list-style:none}
+.rules summary::-webkit-details-marker{display:none}
+.rules summary svg{transition:transform 200ms ease-out;flex:none}.rules [open] summary svg{transform:rotate(180deg)}
+.rules ul{padding:0 0 22px 20px;display:grid;gap:8px;max-width:74ch}
+.rules li::marker{color:var(--sea)}
+footer{background:var(--ink);color:#fff;font-size:14px;padding:22px 0}
+footer .in{display:flex;justify-content:space-between;gap:8px 24px;flex-wrap:wrap}
+.load{padding:80px 24px;text-align:center}.load p{margin:12px auto 0}
+@media(max-width:820px){
+.in{padding:0 16px}
+.hero .say{grid-template-columns:minmax(0,1fr)}.left{text-align:left;display:flex;align-items:baseline;gap:10px}
+.doors{flex-direction:column;height:520px;gap:8px}.doors button{border-radius:16px}.doors button[aria-selected=true]{flex-grow:3.4}.doors span{padding:44px 16px 14px}
+.place,.seats,.two{grid-template-columns:minmax(0,1fr)}
+.facts div{grid-template-columns:118px minmax(0,1fr)}
+.win,.cover,.more{padding:48px 0}
+.pick button{min-height:48px}
+.ticket{grid-template-columns:minmax(0,1fr);-webkit-mask:none;mask:none}.ticket>div{padding:24px 20px}.ticket .stub{align-self:stretch;border-left:0;border-top:2px dashed #9CC3C7}
+.trip{flex-wrap:wrap;gap:6px 14px}
+.top img{width:160px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div id="page"><div class="load" role="status"><h1 style="margin:0 auto">President's Club</h1><p id="msg">Opening the page.</p></div></div>
+<script src="https://citywidelv.github.io/cw-ops-desk/cw-auth.js"></script>
+<script>
+(function(){
+"use strict";
+var WEBHOOK = "https://script.google.com/macros/s/AKfycbzfNnrpidCbWB1DeUNgXvRhDFMQgApfpn-3C9GU45wMEHcJpWFl8ZQVo6PUBSRfEVfRdg/exec";
+var HUB = "https://citywidelv.github.io/cw-ops-desk/";
+var C, P, at = 0, role = 0;
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]; }); }
+function svg(d, s){ return '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
+var OK = svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), DOWN = svg('<path d="M6 9l6 6 6-6"/>', 24);
+function li(a){ return a.map(function(t){ return '<li>' + OK + '<span>' + esc(t) + '</span></li>'; }).join(""); }
+function paras(a){ return a.map(function(t){ return '<p>' + esc(t) + '</p>'; }).join(""); }
+function place(){
+  var x = P.places[at];
+  document.getElementById("place").innerHTML = '<div><h2>' + esc(x.name) + '</h2><p class="why">' + esc(x.why) + '</p></div><dl class="facts">' +
+    x.facts.map(function(f){ return '<div><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join("") + '</dl>';
+}
+function seat(){
+  var s = C.seats[role];
+  document.getElementById("seat").innerHTML = '<h3>' + esc(s.win) + '</h3><ul>' + li(s.lines) + '</ul><a class="to" href="' + (s.id === "se" ? "https://citywidelv.github.io/sales-hub/" : HUB) + '">See where the race stands</a>';
+}
+/* arrow keys and roving focus for both pickers */
+function tabs(id, get, set, draw){
+  var box = document.getElementById(id), b = [].slice.call(box.querySelectorAll("button"));
+  function pick(i, f){ set(i); b.forEach(function(x, j){ x.setAttribute("aria-selected", j === i); x.tabIndex = j === i ? 0 : -1; }); if(f) b[i].focus(); draw(); }
+  box.addEventListener("click", function(e){ var x = e.target.closest("button"); if(x) pick(b.indexOf(x)); });
+  box.addEventListener("keydown", function(e){ var d = /Right|Down/.test(e.key) ? 1 : /Left|Up/.test(e.key) ? b.length - 1 : 0; if(/^Arrow/.test(e.key) && d){ e.preventDefault(); pick((get() + d) % b.length, true); } });
+  pick(get());
+}
+function draw(d){
+  C = d.cfg; P = C.page;
+  var now = new Date(), days = Math.ceil((new Date(C.end + "T23:59:59") - now) / 86400000), iso = now.toLocaleDateString("en-CA"), many = P.places && P.places.length;
+  document.getElementById("page").innerHTML =
+  '<header class="hero"><div class="in"><div class="top"><img src="https://emailer.emfluence.com/clients/citywide/uploadedfiles/signature_logo.png" alt="City Wide Facility Solutions"><a href="' + HUB + '">Back to the Ops Hub</a></div>' +
+  '<div class="say"><div><h1>' + esc(P.title) + '</h1><p class="lead">' + esc(P.lead) + '</p></div>' + (days > 0 ? '<p class="left"><b>' + days + '</b> days left to win it</p>' : '') + '</div>' +
+  (many ? '<div class="doors" id="doors" role="tablist" aria-label="About the trip">' + P.places.map(function(x){ return '<button type="button" role="tab" aria-controls="place"><img src="' + esc(x.img) + '" alt="' + esc(x.alt) + '"><span>' + esc(x.tab) + '</span></button>'; }).join("") + '</div><div class="place" id="place" role="tabpanel" aria-live="polite"></div>' : '') + '</div></header>' +
+  '<main><section class="win" id="win"><div class="in"><h2>How to win your seat</h2><div class="seats"><div class="pick" id="pick" role="tablist" aria-label="Your role" aria-orientation="vertical">' + C.seats.map(function(s){ return '<button type="button" role="tab" aria-controls="seat">' + esc(s.title) + '</button>'; }).join("") + '</div><div class="seat" id="seat" role="tabpanel"></div></div></div></section>' +
+  '<section class="cover"><div class="in"><h2>We pay for the trip. You pack.</h2><div class="ticket"><div><div class="trip"><span>Nevada</span><svg viewBox="0 0 220 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 24C60 4 130 4 182 17" stroke-dasharray="2 9"/><path d="M190 8l24 11-26 6 6-8z" fill="currentColor"/></svg><span>To be named</span></div><dl><div><dt>Travelers</dt><dd>You and a guest</dd></div><div><dt>Stay</dt><dd>3 nights</dd></div><div><dt>When</dt><dd>Spring ' + (+C.year + 1) + '</dd></div></dl></div><div class="stub"><b>Covered</b><ul>' + li(P.covered) + '</ul></div></div></div></section>' +
+  '<section class="more"><div class="in"><div class="two"><div><h2>Key dates</h2><ol class="dates">' + P.dates.map(function(x){ return '<li class="' + (x[0] && x[0] <= iso ? "done" : "") + '"><b>' + esc(x[1]) + '</b>' + esc(x[2]) + '</li>'; }).join("") + '</ol></div><div><h2>The rules</h2><div class="rules">' + P.rules.map(function(r, i){ return '<details' + (i ? "" : " open") + '><summary>' + esc(r[0]) + DOWN + '</summary><ul>' + r[1].map(function(t){ return '<li>' + esc(t) + '</li>'; }).join("") + '</ul></details>'; }).join("") + '</div></div></div></div></section></main>' +
+  '<footer><div class="in"><span>City Wide Facility Solutions | Las Vegas &amp; Northern Nevada</span><a href="https://www.gocitywide.com" target="_blank" rel="noopener">GoCityWide.com</a></div></footer>';
+  if(many) tabs("doors", function(){ return at; }, function(i){ at = i; }, place);
+  tabs("pick", function(){ return role; }, function(i){ role = i; }, seat);
+}
+var pass = CWAuth.require({ hub:"ops" });
+if(pass) fetch(WEBHOOK, { method:"POST", headers:{ "Content-Type":"text/plain" }, body:JSON.stringify({ kind:"club_get", passcode:pass }) }).then(function(r){ return r.json(); }).then(function(r){
+  if(r && r.ok && r.data && r.data.cfg) return draw(r.data);
+  if(r && r.error && CWAuth.isPassError(r.error)) return CWAuth.locked("ops", r.error);
+  throw 0;
+}).catch(function(){ var m = document.getElementById("msg"); if(m) m.textContent = "The page could not be reached. Reload in a minute."; });
+})();
+</script>
+</body>
+</html>

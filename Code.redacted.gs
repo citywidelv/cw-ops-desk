@@ -2664,6 +2664,7 @@ if (d && String(d.kind||'').indexOf('vm_') === 0) return vmDispatch(d);
   if (d && String(d.kind||'').indexOf('wt_') === 0) return wtDispatch(d);   // Work ticket billing queue (WorkTicketsHub.gs), Oct 15 2026
   if (d && String(d.kind||'').indexOf('ov_') === 0) return ovDispatch(d);   // Oct 22 2026: Ovation Hub (Ovation.gs), own passcode OV_PASSCODE
   if (d && String(d.kind||'').indexOf('sc_') === 0) return scDispatch(d);   // FSM scorecard store (Scorecard.gs), Nov 21 2026
+  if (d && String(d.kind||'').indexOf('club_') === 0) return clubDispatch(d);   // President's Club (Club.gs), Jan 1 2027
   if (d && String(d.kind||'').indexOf('lcr_') === 0) return lcrDispatch(d);   // Vendor ledger change requests (LedgerRequests.gs), Dec 3 2026
   return doPostBase(e);
 }
