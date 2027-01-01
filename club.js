@@ -63,7 +63,7 @@ function rate(label, val, min){ return val == null ? need(label, "Not posted yet
 function head(h, p){
   return '<div class="cl-head"><div><h2 id="clh">' + h + '</h2><p>' + p + '</p></div><a class="cl-go" href="' + BASE + 'presidents-club.html" target="_blank" rel="noopener"><img src="' + BASE + 'club/vallarta.jpg" alt="" width="64" height="46"><span>See the trip and how to win</span>' + ic("go") + '</a></div>';
 }
-function posted(){ return D.now.posted ? "Counted through " + date(D.now.asOf) + "." : "Standings post each month after billing closes."; }
+function posted(){ return D.now.posted ? "Counted through " + date(D.now.asOf) + "." : "Numbers update every morning with the scorecard."; }
 function gap(R, i){ var a = R.list[i], b = i ? R.list[i - 1] : R.list[1]; if(!b) return ""; var d = Math.abs(a.v - b.v); return d ? $m(d) + (i ? " behind " : " ahead of ") + first(b.p.name) + ". " : "Level with " + first(b.p.name) + ". "; }
 
 /* ---------- one view per role ---------- */
@@ -77,6 +77,7 @@ function racer(me){
   o += need(esc(s.measure), $m(x.v), "of " + $m(s.goal), rem ? (ml > 0 && D.now.posted ? $m(rem / ml) + " a month from here gets you there." : $m(rem) + " to go.") : s.both && x.v < s.both ? $m(s.both - x.v) + " more reaches the second line." : "Over the line.");
   if(s.minJan){
     o += need("Contracts under the margin line", x.n.low ? $m(x.n.low) : x.v ? "None" : "Not posted yet", "", "OS counts at " + pc(s.minOs) + " or better, janitorial at " + pc(s.minJan) + " or better.", x.n.low ? flag(false, "", "Not counted") : "");
+    if(x.n.wait) o += need("Waiting on vendor cost", $m(x.n.wait), "", "Counts once the vendor's cost is in CRM and the margin can be checked.");
     o += need("OS contracts", $m(Math.min(+x.n.os || 0, s.osCap)), "of " + $m(s.osCap) + " that can count", x.n.os > s.osCap ? $m(x.n.os) + " started. The rest has to be janitorial." : "Everything past that has to be janitorial.");
   } else o += rate("Gross margin", x.n.gm, s.gm) + rate("Contract retention", x.n.ret, s.ret);
   o += '</dl>';
@@ -99,7 +100,7 @@ function leadView(me){
 function coreView(me){
   var s = seat("core"), e = (D.goat || []).filter(function(g){ var w = person(g.name); return w ? w === me : String(g.name).toLowerCase() === me.name.toLowerCase(); }).length, id = O.hub === "sales" ? "se" : "fsm", P = D.now.lvPlan;
   var dl = '<dl class="cl-need">' + need("Your entries", e, "", "One for every G.O.A.T. of the Month win in " + D.cfg.year + '. <a href="https://citywidelv.github.io/#cva">See every winner</a>') +
-    need("Las Vegas gross margin", P ? $m(Math.abs(P.ahead)) : "Not posted yet", P ? (P.ahead < 0 ? "behind plan" : "above plan") : "", $m(s.over) + " above plan opens the drawing.", P ? flag(P.ahead >= s.over, "There", "Not there yet") : "") +
+    need("Las Vegas gross margin", P ? $m(Math.abs(P.ahead)) : "Not posted yet", P ? (P.ahead < 0 ? "behind plan" : "above plan") : "", $m(s.over) + " above plan opens the drawing. " + (P && P.through ? "Through " + date(P.through) + "." : "Updates once each month closes."), P ? flag(P.ahead >= s.over, "There", "Not there yet") : "") +
     need("Gross margin percent", P ? pc(P.pct) : "Not posted yet", P ? "plan " + pc(P.planPct) : "", "It has to finish at or above plan.", P ? flag(P.pct >= P.planPct, "Holding", "Under plan") : "") + '</dl>';
   return head(first(me.name) + (e ? ", your name is in the hat " + (e === 1 ? "once" : e === 2 ? "twice" : e + " times") : ", your way in is the Core Values drawing"), esc(s.short) + " " + posted()) + dl + '<h3>The ' + esc(seat(id).label) + ' race</h3>' + lanes(race(id), null);
 }

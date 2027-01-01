@@ -160,6 +160,9 @@ select,input[type=search],input[type=date]{font-size:16px;border:1px solid #9A9A
 @media (hover:hover){.rowb:hover{background:var(--tint)}.acts a:hover,.acts button:hover{background:var(--tint)}.acts .pri:hover{background:var(--red-dark)}}
 </style>
 <link rel="stylesheet" href="https://citywidelv.github.io/cw-base.css">
+<link rel="stylesheet" href="https://citywidelv.github.io/cw-ops-desk/cw-glass.css?v=20270102">
+<style>html:not(.asis) .filters .lbl,html:not(.asis) .filters label,html:not(.asis) .filters .pick{color:#fff}html:not(.asis) .filters select{min-height:54px;border-color:#fff;color:#2D2A26}html:not(.asis) .sub{margin-bottom:4px}html:not(.asis) .how{margin-bottom:12px}html:not(.asis) .filters.cwg-band{padding:16px 20px 20px;margin-bottom:20px}@media(max-width:640px){html:not(.asis) .filters.cwg-band{padding:16px}html:not(.asis) #nm{width:100%;max-width:none}}</style>
+<script defer src="https://citywidelv.github.io/cw-ops-desk/cw-glass.js?v=20270102"></script>
 </head>
 <body>
 <header class="head"><div class="bar">
@@ -178,17 +181,17 @@ select,input[type=search],input[type=date]{font-size:16px;border:1px solid #9A9A
 <p>A low score, a problem still open and a question that came back No still show as tags on the recap. They do not put it in Needs a look on their own.</p>
 <p>Each night manager is expected to file 5 in-building recaps a night, every weekday that is not a holiday. Phone-only and photos-from-crew recaps are shown but do not count toward the 5. Routed means buildings an FSM sent on the Route Out. Tap a name to see routed stops with no recap.</p>
 </details>
-<div class="filters">
-<div class="fld"><span class="lbl" id="mktL">Market</span><div class="seg" role="group" aria-labelledby="mktL"><button class="chip on" data-m="lv" type="button">Las Vegas</button><button class="chip" data-m="nnv" type="button">Northern Nevada</button></div></div>
+<div class="filters cwg-band">
+<div class="fld"><span class="lbl" id="mktL">Market</span><div class="seg" data-glass="glass" role="group" aria-labelledby="mktL"><button class="chip on" data-m="lv" type="button">Las Vegas</button><button class="chip" data-m="nnv" type="button">Northern Nevada</button></div></div>
 <div class="fld"><label for="fsm">FSM</label><select id="fsm"><option value="">All FSMs</option></select></div>
-<div class="range"><span class="lbl" id="rngL">Nights</span><div class="btns" role="group" aria-labelledby="rngL"><button type="button" data-r="night">Last night</button><button type="button" data-r="week" class="on">This week</button><button type="button" data-r="month">This month</button><button type="button" data-r="pick">Pick dates</button></div>
+<div class="range"><span class="lbl" id="rngL">Nights</span><div class="btns" data-glass="glass" role="group" aria-labelledby="rngL"><button type="button" data-r="night">Last night</button><button type="button" data-r="week" class="on">This week</button><button type="button" data-r="month">This month</button><button type="button" data-r="pick">Pick dates</button></div>
 <span class="pick hidden" id="pickBox"><input type="date" id="dFrom" aria-label="From"> to <input type="date" id="dTo" aria-label="To"> <button type="button" id="dGo">Show</button></span></div>
 </div>
 <div class="views" role="group" aria-label="View"><button type="button" data-v="insp" class="on">Recaps</button><button type="button" data-v="routes">Route outs</button></div>
 <div class="cols">
 <div>
 <div class="listbar">
-<div class="seg" role="group" aria-label="Which recaps"><button id="flagsOnly" type="button" class="on">Needs a look</button><button id="allBtn" type="button">All</button></div>
+<div class="seg" data-glass="solid" role="group" aria-label="Which recaps"><button id="flagsOnly" type="button" class="on">Needs a look</button><button id="allBtn" type="button">All</button></div>
 <select id="nm" aria-label="Night manager"><option value="">All night managers</option></select>
 <input type="search" id="q" aria-label="Search recaps" placeholder="Search building, company, name">
 </div>
