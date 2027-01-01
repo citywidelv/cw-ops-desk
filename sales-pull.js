@@ -145,9 +145,18 @@ await (async () => {
     started.push([n, cl(a['_cwm_accountname_value' + FV], 60), Math.round((a.cwm_totalagreementprice || 0) * 100) / 100, ymd(a.cwm_agreementstartdate), q['cwm_quotetype' + FV] || 'JS', a['statuscode' + FV]]);
   });
 
+  // ---- President's Club, year to date (club-pull.js, TJ Jan 1 2027). A problem here never stops the sales numbers.
+  let club = null;
+  if (C.asOf >= '2027-01-01') try {
+    const t = await (await fetch('https://citywidelv.github.io/cw-ops-desk/club-pull.js?v=' + Date.now())).text();
+    window.CLUBCFG = { market: C.market, start: C.asOf.slice(0, 4) + '-01-01', asOf: C.asOf, fsms: C.people, sellers: C.people, minOs: .35, minJan: .32 };
+    await eval('(async()=>{ return ' + t.slice(t.indexOf('await (async')).replace(/;\s*$/, '') + ' })()');
+    club = JSON.parse(window.name); delete club.started;
+  } catch (e) { club = { err: String(e).slice(0, 120) }; }
+
   const out = { market: C.market, mStart: C.mStart, asOf: C.asOf, w0: C.w0, nw: C.nw, startedFrom: C.startedFrom, startedTo: C.startedTo,
-    pulled: new Date().toISOString(), crmUser: me.fullname, people: C.people, found: Object.keys(U), skipDays: [...skip], skipped, P, pipe, quotes, started };
+    pulled: new Date().toISOString(), crmUser: me.fullname, people: C.people, found: Object.keys(U), skipDays: [...skip], skipped, P, pipe, quotes, started, club };
   window.name = JSON.stringify(out);
   document.body.innerHTML = ''; const el = document.createElement('article'); el.style.whiteSpace = 'pre-wrap'; el.textContent = 'SCSTART' + JSON.stringify(out) + 'SCEND'; document.body.appendChild(el);
-  return 'user ' + me.fullname + ' | people ' + Object.keys(U).length + ' of ' + C.people.length + ' | activities ' + acts.length + ' | appointments ' + ap.length + ' | quotes ' + Q.length + ' | open ' + quotes.length + ' | started ' + started.length;
+  return 'user ' + me.fullname + ' | people ' + Object.keys(U).length + ' of ' + C.people.length + ' | activities ' + acts.length + ' | appointments ' + ap.length + ' | quotes ' + Q.length + ' | open ' + quotes.length + ' | started ' + started.length + ' | club ' + (!club ? 'not yet' : club.err ? 'FAILED ' + club.err : 'ok');
 })();

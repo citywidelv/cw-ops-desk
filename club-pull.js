@@ -1,6 +1,7 @@
 // City Wide Nevada President's Club pull, year to date. Build 2027-01-01.
 // Run on a signed-in tab at https://gocitywide.crm.dynamics.com/api/data/v9.2/WhoAmI, one market per CRM user.
-// Part of the morning scorecard refresh. READ ONLY. Send ONE javascript call:
+// sales-pull.js runs this by itself every morning with everyone on the sales list, and the server (Club.gs) keeps each person's
+// numbers by their role. READ ONLY. Send ONE javascript call:
 //   window.CLUBCFG = { market:'lv', start:'2027-01-01', asOf:'2027-01-31', fsms:[CRM names], sellers:[CRM names], minOs:.35, minJan:.32 };
 // followed by this whole file. The result is JSON in window.name and on the page between SCSTART and SCEND.
 // No goals, names or results live in this file (public repo).
@@ -11,7 +12,7 @@
 //     National account (NBD) quotes are left out.
 //   Gross margin = billed less vendor cost on that credited work. In house lines with no cost count at 35%, as on the scorecard.
 //     $0 lines are visits a contract already pays for, so they are left out.
-//   Market extra charge margin = the same on every completed work order in the market, plus the FSM OS contracts above.
+//   Market extra charge margin = the same on every completed work order in the market, plus the FSM OS contracts above (cgm).
 //   Contract revenue retention = monthly value of contracts running on the first day of the year, less those cancelled since,
 //     over that first value. Every lost account counts. By FSM on the contract, and for the market.
 //   New business started = monthly contracts starting this year, by the seller who owns the quote, at the monthly price.
@@ -31,7 +32,7 @@ await (async () => {
   const WO = await all(`msdyn_workorders?$select=msdyn_subtotalamount,_cwm_originatingquote_value&$filter=${when('')} and ${done('')}`);
   const SV = await all(`msdyn_workorderservices?$select=msdyn_totalamount,msdyn_totalcost,_msdyn_workorder_value&$filter=${when('msdyn_workorder/')} and ${done('msdyn_workorder/')}`);
   const WQ = await some('quotes', 'quoteid,_ownerid_value,cwm_nbdquote', 'quoteid', WO.map(w => w._cwm_originatingquote_value));
-  const F = {}; C.fsms.forEach(n => F[n] = { job:0, con:0, billed:0, gm:0, base:0, lost:0 });
+  const F = {}; C.fsms.forEach(n => F[n] = { job:0, con:0, billed:0, gm:0, cgm:0, base:0, lost:0 });
   const mk = { billed:0, gm:0, base:0, lost:0, contractGm:0 }, whose = {};
   WO.forEach(w => { const q = WQ[w._cwm_originatingquote_value]; if (!q || q.cwm_nbdquote) return; const o = F[q['_ownerid_value' + FV]]; if (!o) return; whose[w.msdyn_workorderid] = o; if (w.msdyn_subtotalamount > 0) o.job += w.msdyn_subtotalamount; });
   SV.forEach(l => { const a = l.msdyn_totalamount || 0, c = l.msdyn_totalcost || 0; if (a <= 0) return; const g = c > 0 ? a - c : a * .35; mk.billed += a; mk.gm += g; const o = whose[l._msdyn_workorder_value]; if (o) { o.billed += a; o.gm += g; } });
@@ -54,7 +55,7 @@ await (async () => {
     const n = q['_ownerid_value' + FV], os = q.cwm_quotetype === 2, price = a.cwm_totalagreementprice || a.cwm_lastagreementprice || 0, cost = a.cwm_totalagreementcost || 0;
     if (!price) return;
     const gm = cost > 0 ? (price - cost) / price : null, s = day(a.cwm_agreementstartdate);
-    if (F[n] && os) { const b = price * months(s, gone(a) ? day(a.cwm_agreementenddate) : ''), g = b * (gm == null ? .35 : gm); F[n].con += b; F[n].billed += b; F[n].gm += g; mk.contractGm += g; }
+    if (F[n] && os) { const b = price * months(s, gone(a) ? day(a.cwm_agreementenddate) : ''), g = b * (gm == null ? .35 : gm); F[n].con += b; F[n].billed += b; F[n].gm += g; F[n].cgm += g; mk.contractGm += g; }
     if (S[n] && !gone(a)) { const ok = gm != null && gm >= (os ? C.minOs : C.minJan) - 1e-9; S[n][gm == null ? 'wait' : ok ? (os ? 'os' : 'jan') : 'low'] += price; }
     if (F[n] && os || S[n]) started.push([n, String(a['_cwm_accountname_value' + FV] || '').slice(0, 48), s, r(price), gm == null ? 'no cost' : r(gm * 1000) / 10 + '%', os ? 'OS' : 'JS', gone(a) ? 'cancelled' : '']);
   });

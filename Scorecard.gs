@@ -112,8 +112,11 @@ function scPut_(d) {
     try {
       scBook_().getSheetByName('Log').appendRow([when, by, section, String(d.data.asOf || ''), JSON.stringify(d.data).length, String(d.note || '').slice(0, 200)]);
     } catch (e3) {}
-    return { ok: true, section: section, bytes: txt.length, saved: when };
+    var res = { ok: true, section: section, bytes: txt.length, saved: when };
   } finally {
     lock.releaseLock();
   }
+  // The same morning post fills the President's Club numbers (Club.gs, Jan 1 2027). It never fails the scorecard save.
+  if (section === 'sales_lv' || section === 'sales_nnv') { try { res.club = clubFromPull_(section.slice(6), d.data.club, by); } catch (e4) { res.club = 'skipped: ' + (e4 && e4.message || e4); } }
+  return res;
 }
