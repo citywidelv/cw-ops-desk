@@ -568,6 +568,8 @@ details.card summary{padding:0 12px}
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
+<link rel="stylesheet" href="https://citywidelv.github.io/cw-ops-desk/cw-glass.css?v=20270101">
+<link rel="stylesheet" href="https://citywidelv.github.io/cw-ops-desk/club.css?v=20270101">
 <link rel="stylesheet" href="https://citywidelv.github.io/cw-base.css">
 </head>
 <body>
@@ -662,7 +664,7 @@ details.card summary{padding:0 12px}
 <div class="alerts" id="alerts">
 <section class="acard" aria-labelledby="alh">
 <div class="ahead"><h2 id="alh">Alerts</h2><span class="acount" id="alcount">&hellip;</span>
-<div class="awho"><span class="aseg" id="alseg"><button type="button" data-view="mine" class="on">Mine</button><button type="button" data-view="all">See all</button></span>
+<div class="awho"><span class="aseg" id="alseg" data-glass="solid"><button type="button" data-view="mine" class="on">Mine</button><button type="button" data-view="all">See all</button></span>
 <button class="arefresh" id="alrefresh" type="button">Refresh</button></div></div>
 <div id="albody" aria-live="polite"><div class="aempty">Loading&hellip;</div></div>
 <div class="astatus" id="alstatus"></div>
@@ -725,6 +727,8 @@ details.card summary{padding:0 12px}
 <script src="nav.js"></script>
 <script src="https://citywidelv.github.io/cw-ops-desk/cw-nav.js"></script>
 <script src="https://citywidelv.github.io/cw-ops-desk/cw-auth.js"></script>
+<script src="https://citywidelv.github.io/cw-ops-desk/cw-glass.js?v=20270101"></script>
+<script src="https://citywidelv.github.io/cw-ops-desk/club.js?v=20270101"></script>
 <script src="vendor-status.js?v=20261209"></script>
 <script>
 var WEBHOOK = "https://script.google.com/macros/s/AKfycbzfNnrpidCbWB1DeUNgXvRhDFMQgApfpn-3C9GU45wMEHcJpWFl8ZQVo6PUBSRfEVfRdg/exec";
@@ -1602,6 +1606,7 @@ function alApply(r){
 AL.items = r.items || []; AL.roster = r.roster || []; AL.statuses = r.statuses || {}; AL.days = r.days || 45;
 alFillWho(); alRender();
 if(SCD) scRender();
+CWClub.render();
 }
 function alSkeleton(){
 var tile = '<span class="skel"></span>';
@@ -2555,7 +2560,7 @@ h += '</div>' + scCal(p);
 if(scLines && p.n){
 var nlow = p.lines.filter(function(o){ return o.low; }).length;
 h += '<div class="scx"><div class="tools"><h3>' + esc(p.label.split(" ")[0]) + "'s extra charges this month</h3>" +
-'<div class="seg" role="group" aria-label="Which extra charges"><button type="button" data-scf="all" aria-pressed="' + (scFilter === "all") + '">All ' + p.n + '</button><button type="button" data-scf="low" aria-pressed="' + (scFilter === "low") + '">Under ' + SC_FLOOR + '% &nbsp;' + nlow + '</button><button type="button" data-scf="ok" aria-pressed="' + (scFilter === "ok") + '">' + SC_FLOOR + '% and up &nbsp;' + (p.n - nlow) + '</button></div>' +
+'<div class="seg" data-glass="solid" role="group" aria-label="Which extra charges"><button type="button" data-scf="all" aria-pressed="' + (scFilter === "all") + '">All ' + p.n + '</button><button type="button" data-scf="low" aria-pressed="' + (scFilter === "low") + '">Under ' + SC_FLOOR + '% &nbsp;' + nlow + '</button><button type="button" data-scf="ok" aria-pressed="' + (scFilter === "ok") + '">' + SC_FLOOR + '% and up &nbsp;' + (p.n - nlow) + '</button></div>' +
 '<label for="scsort">Sort</label><select id="scsort"><option value="new"' + (scSort === "new" ? " selected" : "") + '>Newest first</option><option value="low"' + (scSort === "low" ? " selected" : "") + '>Lowest margin first</option><option value="big"' + (scSort === "big" ? " selected" : "") + '>Largest first</option></select></div>' +
 '<p class="sum">' + scMoney(p.rev) + ' billed on ' + p.n + ' lines. ' + p.me + '% as entered in CRM. ' + p.m + '% once in house work with no cost is counted at ' + SC_FLOOR + '%.</p>' +
 '<div class="tw"><table><thead><tr><th>Extra charge</th><th class="n">Billed</th><th class="n cc">Cost</th><th class="n">Margin</th></tr></thead><tbody>' + (scRows(p) || '<tr><td colspan="4">No extra charges match this filter.</td></tr>') + '</tbody></table></div></div>';
@@ -2575,7 +2580,7 @@ try{ var c = JSON.parse(localStorage.getItem(SC_CACHE) || "null"); if(c){ SCD = 
 alPost({ kind:"sc_get" }).then(function(r){
 if(r && r.ok && r.data){ try{ localStorage.setItem(SC_CACHE, JSON.stringify(r.data)); }catch(e){} SCD = scBuild(r.data); scRender(); }
 }).catch(function(){});
-document.getElementById("alwho").addEventListener("change", function(){ scLines = false; scRender(); });
+document.getElementById("alwho").addEventListener("change", function(){ scLines = false; scRender(); CWClub.render(); });
 var card = document.getElementById("sccard");
 var calB = function(e){ return e.target.closest && e.target.closest("[data-cal]"); };
 card.addEventListener("mouseover", function(e){ var b = calB(e); if(b) scTipShow(b); });
@@ -2601,6 +2606,7 @@ renderQuick();
 loadPill();
 alInit();
 scInit();
+CWClub.init({ hub:"ops", me:alByName, post:alPost });
 }
 
 /* ---------- Gate: one team unlock per device (cw-auth.js). The passcode is checked
